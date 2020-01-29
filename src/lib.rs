@@ -176,7 +176,7 @@ impl Watcher {
                                         filter: EventFilter,
                                         flags: FilterFlag)
                                         -> Result<()> {
-        let file = try!(File::open(filename.as_ref()));
+        let file = File::open(filename.as_ref())?;
         let watch = Watched {
             filter: filter,
             flags: flags,
@@ -399,17 +399,18 @@ fn get_event(watcher: &Watcher, timeout: Option<Duration>) -> Option<Event> {
         udata: ptr::null_mut(),
     };
 
-    let tspec = match timeout {
-        Some(ts) => {
-            &timespec {
-                tv_sec: ts.as_secs() as i64,
-                tv_nsec: ts.subsec_nanos() as i64,
-            }
+    let ret = if let Some(ts) = timeout {
+        unsafe {
+            kevent(watcher.queue, ptr::null(), 0, &mut kev, 1,
+                &timespec {
+                    tv_sec: ts.as_secs() as i64,
+                    tv_nsec: ts.subsec_nanos() as i64,
+                })
         }
-        None => ptr::null(),
+    } else {
+        unsafe { kevent(watcher.queue, ptr::null(), 0, &mut kev, 1, ptr::null()) }
     };
 
-    let ret = unsafe { kevent(watcher.queue, ptr::null(), 0, &mut kev, 1, tspec) };
     match ret {
         -1 => Some(Event::from_error(kev, watcher)),
         0 => None,  // timeout expired
