@@ -215,7 +215,7 @@ impl Watcher {
         kev.push(kevent {
             ident: ident.as_usize(),
             filter,
-            flags: EV_DELETE,
+            flags: EventFlag::EV_DELETE,
             fflags: FilterFlag::empty(),
             data: 0,
             udata: ptr::null_mut(),
@@ -319,9 +319,9 @@ impl Watcher {
                 ident: raw_ident,
                 filter: watched.filter,
                 flags: if self.opts.clear {
-                    EV_ADD | EV_CLEAR
+                    EventFlag::EV_ADD | EventFlag::EV_CLEAR
                 } else {
-                    EV_ADD
+                    EventFlag::EV_ADD
                 },
                 fflags: watched.flags,
                 data: 0,
@@ -443,15 +443,15 @@ impl Event {
             EventFilter::EVFILT_SIGNAL => EventData::Signal(ev.data as usize),
             EventFilter::EVFILT_TIMER => EventData::Timer(ev.data as usize),
             EventFilter::EVFILT_PROC => {
-                let inner = if ev.fflags.contains(NOTE_EXIT) {
+                let inner = if ev.fflags.contains(FilterFlag::NOTE_EXIT) {
                     Proc::Exit(ev.data as usize)
-                } else if ev.fflags.contains(NOTE_FORK) {
+                } else if ev.fflags.contains(FilterFlag::NOTE_FORK) {
                     Proc::Fork
-                } else if ev.fflags.contains(NOTE_EXEC) {
+                } else if ev.fflags.contains(FilterFlag::NOTE_EXEC) {
                     Proc::Exec
-                } else if ev.fflags.contains(NOTE_TRACK) {
+                } else if ev.fflags.contains(FilterFlag::NOTE_TRACK) {
                     Proc::Track(ev.data as libc::pid_t)
-                } else if ev.fflags.contains(NOTE_CHILD) {
+                } else if ev.fflags.contains(FilterFlag::NOTE_CHILD) {
                     Proc::Child(ev.data as libc::pid_t)
                 } else {
                     panic!("not supported: {:?}", ev.fflags)
@@ -460,19 +460,19 @@ impl Event {
                 EventData::Proc(inner)
             }
             EventFilter::EVFILT_VNODE => {
-                let inner = if ev.fflags.contains(NOTE_DELETE) {
+                let inner = if ev.fflags.contains(FilterFlag::NOTE_DELETE) {
                     Vnode::Delete
-                } else if ev.fflags.contains(NOTE_WRITE) {
+                } else if ev.fflags.contains(FilterFlag::NOTE_WRITE) {
                     Vnode::Write
-                } else if ev.fflags.contains(NOTE_EXTEND) {
+                } else if ev.fflags.contains(FilterFlag::NOTE_EXTEND) {
                     Vnode::Extend
-                } else if ev.fflags.contains(NOTE_ATTRIB) {
+                } else if ev.fflags.contains(FilterFlag::NOTE_ATTRIB) {
                     Vnode::Attrib
-                } else if ev.fflags.contains(NOTE_LINK) {
+                } else if ev.fflags.contains(FilterFlag::NOTE_LINK) {
                     Vnode::Link
-                } else if ev.fflags.contains(NOTE_RENAME) {
+                } else if ev.fflags.contains(FilterFlag::NOTE_RENAME) {
                     Vnode::Rename
-                } else if ev.fflags.contains(NOTE_REVOKE) {
+                } else if ev.fflags.contains(FilterFlag::NOTE_REVOKE) {
                     Vnode::Revoke
                 } else {
                     panic!("not supported")
@@ -537,7 +537,7 @@ impl<'a> Iterator for EventIter<'a> {
 
 #[cfg(test)]
 mod tests {
-    use super::{EventData, EventFilter, Ident, Vnode, Watcher, NOTE_WRITE};
+    use super::{EventData, EventFilter, Ident, Vnode, Watcher, FilterFlag};
     use std::fs;
     use std::io::Write;
 
@@ -548,7 +548,7 @@ mod tests {
 
         assert!(
             watcher
-                .add_file(&file, EventFilter::EVFILT_VNODE, NOTE_WRITE)
+                .add_file(&file, EventFilter::EVFILT_VNODE, FilterFlag::NOTE_WRITE)
                 .is_ok(),
             "add failed"
         );
@@ -569,7 +569,7 @@ mod tests {
 
         assert!(
             watcher
-                .add_filename(filename, EventFilter::EVFILT_VNODE, NOTE_WRITE)
+                .add_filename(filename, EventFilter::EVFILT_VNODE, FilterFlag::NOTE_WRITE)
                 .is_ok(),
             "add failed"
         );
@@ -607,7 +607,7 @@ mod tests {
 
         assert!(
             watcher
-                .add_file(&file, EventFilter::EVFILT_VNODE, NOTE_WRITE)
+                .add_file(&file, EventFilter::EVFILT_VNODE, FilterFlag::NOTE_WRITE)
                 .is_ok(),
             "add failed"
         );
@@ -639,7 +639,7 @@ mod tests {
 
         assert!(
             watcher
-                .add_filename(filename, EventFilter::EVFILT_VNODE, NOTE_WRITE)
+                .add_filename(filename, EventFilter::EVFILT_VNODE, FilterFlag::NOTE_WRITE)
                 .is_ok(),
             "add failed"
         );
@@ -666,13 +666,13 @@ mod tests {
 
         assert!(
             watcher
-                .add_filename(filename, EventFilter::EVFILT_VNODE, NOTE_WRITE)
+                .add_filename(filename, EventFilter::EVFILT_VNODE, FilterFlag::NOTE_WRITE)
                 .is_ok(),
             "add failed"
         );
         assert!(
             watcher
-                .add_filename(filename, EventFilter::EVFILT_VNODE, NOTE_WRITE)
+                .add_filename(filename, EventFilter::EVFILT_VNODE, FilterFlag::NOTE_WRITE)
                 .is_ok(),
             "second add failed"
         );
