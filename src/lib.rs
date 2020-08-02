@@ -537,14 +537,14 @@ impl<'a> Iterator for EventIter<'a> {
 
 #[cfg(test)]
 mod tests {
-    use super::{EventData, EventFilter, Ident, Vnode, Watcher, FilterFlag};
+    use super::{EventData, EventFilter, FilterFlag, Ident, Vnode, Watcher};
     use std::fs;
     use std::io::Write;
 
     #[test]
     fn test_new_watcher() {
         let mut watcher = Watcher::new().unwrap();
-        let file = fs::File::create("testing.txt").unwrap();
+        let file = fs::File::create("/tmp/testing.txt").unwrap();
 
         assert!(
             watcher
@@ -678,5 +678,51 @@ mod tests {
         );
 
         assert!(watcher.watched.len() == 1);
+    }
+
+    #[test]
+    fn test_two_files() {
+        let first = "/tmp/first.txt";
+        let second = "/tmp/second.txt";
+        let mut watcher = match Watcher::new() {
+            Ok(wat) => wat,
+            Err(_) => panic!("new failed"),
+        };
+
+        let first_res = fs::File::create(first);
+        assert!(first_res.is_ok(), "file creation failed");
+        let mut first_file = first_res.unwrap();
+
+        let second_res = fs::File::create(second);
+        assert!(second_res.is_ok(), "file creation failed");
+        let mut second_file = second_res.unwrap();
+
+        assert!(
+            watcher
+                .add_file(
+                    &first_file,
+                    EventFilter::EVFILT_VNODE,
+                    FilterFlag::NOTE_WRITE
+                )
+                .is_ok(),
+            "add failed"
+        );
+
+        assert!(
+            watcher
+                .add_file(
+                    &second_file,
+                    EventFilter::EVFILT_VNODE,
+                    FilterFlag::NOTE_WRITE
+                )
+                .is_ok(),
+            "add failed"
+        );
+
+        assert!(watcher.watch().is_ok(), "watch failed");
+        assert!(first_file.write_all(b"foo").is_ok(), "write failed");
+        assert!(second_file.write_all(b"foo").is_ok(), "write failed");
+        assert!(watcher.iter().next().is_some());
+        assert!(watcher.iter().next().is_some());
     }
 }
