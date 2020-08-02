@@ -9,3 +9,6 @@
 `EV_DELETE` -> `EventFlag::EV_DELETE`
 `NOTE_WRITE` > `FilterFlag::NOT_WRITE`
 
+### Other changes
+
+* 2018 edition and clippy changes
