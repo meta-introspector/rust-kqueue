@@ -539,12 +539,14 @@ impl<'a> Iterator for EventIter<'a> {
 mod tests {
     use super::{EventData, EventFilter, FilterFlag, Ident, Vnode, Watcher};
     use std::fs;
+    use std::path::Path;
     use std::io::Write;
+    use tempfile;
 
     #[test]
     fn test_new_watcher() {
         let mut watcher = Watcher::new().unwrap();
-        let file = fs::File::create("/tmp/testing.txt").unwrap();
+        let file = tempfile::tempfile().unwrap();
 
         assert!(
             watcher
@@ -557,25 +559,22 @@ mod tests {
 
     #[test]
     fn test_filename() {
-        let filename = "/tmp/testing.txt";
         let mut watcher = match Watcher::new() {
             Ok(wat) => wat,
             Err(_) => panic!("new failed"),
         };
 
-        {
-            assert!(fs::File::create(filename).is_ok(), "file creation failed");
-        };
+        let file = tempfile::NamedTempFile::new().unwrap();
 
         assert!(
             watcher
-                .add_filename(filename, EventFilter::EVFILT_VNODE, FilterFlag::NOTE_WRITE)
+                .add_filename(file.path(), EventFilter::EVFILT_VNODE, FilterFlag::NOTE_WRITE)
                 .is_ok(),
             "add failed"
         );
         assert!(watcher.watch().is_ok(), "watch failed");
 
-        let mut new_file = match fs::OpenOptions::new().write(true).open(filename) {
+        let mut new_file = match fs::OpenOptions::new().write(true).open(file.path()) {
             Ok(fil) => fil,
             Err(_) => panic!("open failed"),
         };
@@ -588,22 +587,19 @@ mod tests {
         };
 
         match ev.ident {
-            Ident::Filename(_, name) => assert!(name == filename),
+            Ident::Filename(_, name) => assert!(Path::new(&name) == file.path()),
             _ => assert!(false),
         };
     }
 
     #[test]
     fn test_file() {
-        let filename = "/tmp/testing.txt";
         let mut watcher = match Watcher::new() {
             Ok(wat) => wat,
             Err(_) => panic!("new failed"),
         };
 
-        let file_res = fs::File::create(filename);
-        assert!(file_res.is_ok(), "file creation failed");
-        let mut file = file_res.unwrap();
+        let mut file = tempfile::tempfile().unwrap();
 
         assert!(
             watcher
@@ -627,15 +623,13 @@ mod tests {
 
     #[test]
     fn test_delete_filename() {
-        let filename = "/tmp/testing.txt";
         let mut watcher = match Watcher::new() {
             Ok(wat) => wat,
             Err(_) => panic!("new failed"),
         };
 
-        {
-            assert!(fs::File::create(filename).is_ok(), "file creation failed");
-        };
+        let file = tempfile::NamedTempFile::new().unwrap();
+        let filename = file.path();
 
         assert!(
             watcher
@@ -654,15 +648,13 @@ mod tests {
 
     #[test]
     fn test_dupe() {
-        let filename = "/tmp/testing.txt";
         let mut watcher = match Watcher::new() {
             Ok(wat) => wat,
             Err(_) => panic!("new failed"),
         };
 
-        {
-            assert!(fs::File::create(filename).is_ok(), "file creation failed");
-        };
+        let file = tempfile::NamedTempFile::new().unwrap();
+        let filename = file.path();
 
         assert!(
             watcher
@@ -682,20 +674,13 @@ mod tests {
 
     #[test]
     fn test_two_files() {
-        let first = "/tmp/first.txt";
-        let second = "/tmp/second.txt";
         let mut watcher = match Watcher::new() {
             Ok(wat) => wat,
             Err(_) => panic!("new failed"),
         };
 
-        let first_res = fs::File::create(first);
-        assert!(first_res.is_ok(), "file creation failed");
-        let mut first_file = first_res.unwrap();
-
-        let second_res = fs::File::create(second);
-        assert!(second_res.is_ok(), "file creation failed");
-        let mut second_file = second_res.unwrap();
+        let mut first_file = tempfile::tempfile().unwrap();
+        let mut second_file = tempfile::tempfile().unwrap();
 
         assert!(
             watcher
