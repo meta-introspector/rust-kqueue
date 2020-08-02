@@ -539,8 +539,8 @@ impl<'a> Iterator for EventIter<'a> {
 mod tests {
     use super::{EventData, EventFilter, FilterFlag, Ident, Vnode, Watcher};
     use std::fs;
-    use std::path::Path;
     use std::io::Write;
+    use std::path::Path;
     use tempfile;
 
     #[test]
@@ -568,7 +568,11 @@ mod tests {
 
         assert!(
             watcher
-                .add_filename(file.path(), EventFilter::EVFILT_VNODE, FilterFlag::NOTE_WRITE)
+                .add_filename(
+                    file.path(),
+                    EventFilter::EVFILT_VNODE,
+                    FilterFlag::NOTE_WRITE
+                )
                 .is_ok(),
             "add failed"
         );
