@@ -1,6 +1,3 @@
-extern crate kqueue_sys;
-extern crate libc;
-
 use kqueue_sys::{kevent, kqueue};
 use libc::{pid_t, timespec, uintptr_t};
 use std::convert::{AsRef, Into};
@@ -107,8 +104,8 @@ impl Into<usize> for Ident {
 
 impl PartialEq<Ident> for Ident {
     fn eq(&self, other: &Ident) -> bool {
-        match self {
-            &Ident::Filename(_, ref name) => {
+        match *self {
+            Ident::Filename(_, ref name) => {
                 if let &Ident::Filename(_, ref othername) = other {
                     name == othername
                 } else {
@@ -122,12 +119,12 @@ impl PartialEq<Ident> for Ident {
 
 impl Ident {
     fn as_usize(&self) -> usize {
-        match self {
-            &Ident::Filename(fd, _) => fd as usize,
-            &Ident::Fd(fd) => fd as usize,
-            &Ident::Pid(pid) => pid as usize,
-            &Ident::Signal(sig) => sig as usize,
-            &Ident::Timer(timer) => timer as usize,
+        match *self {
+            Ident::Filename(fd, _) => fd as usize,
+            Ident::Fd(fd) => fd as usize,
+            Ident::Pid(pid) => pid as usize,
+            Ident::Signal(sig) => sig as usize,
+            Ident::Timer(timer) => timer as usize,
         }
     }
 }
@@ -141,7 +138,7 @@ impl Watcher {
         } else {
             Ok(Watcher {
                 watched: Vec::new(),
-                queue: queue,
+                queue,
                 started: false,
                 opts: Default::default(),
             })
@@ -160,8 +157,8 @@ impl Watcher {
         flags: FilterFlag,
     ) -> Result<()> {
         let watch = Watched {
-            filter: filter,
-            flags: flags,
+            filter,
+            flags,
             ident: Ident::Pid(pid),
         };
 
@@ -180,8 +177,8 @@ impl Watcher {
     ) -> Result<()> {
         let file = File::open(filename.as_ref())?;
         let watch = Watched {
-            filter: filter,
-            flags: flags,
+            filter,
+            flags,
             ident: Ident::Filename(
                 file.into_raw_fd(),
                 filename.as_ref().to_string_lossy().into_owned(),
@@ -197,8 +194,8 @@ impl Watcher {
 
     pub fn add_fd(&mut self, fd: RawFd, filter: EventFilter, flags: FilterFlag) -> Result<()> {
         let watch = Watched {
-            filter: filter,
-            flags: flags,
+            filter,
+            flags,
             ident: Ident::Fd(fd),
         };
 
@@ -217,7 +214,7 @@ impl Watcher {
         let mut kev: Vec<kevent> = Vec::with_capacity(1);
         kev.push(kevent {
             ident: ident.as_usize(),
-            filter: filter,
+            filter,
             flags: EV_DELETE,
             fflags: FilterFlag::empty(),
             data: 0,
@@ -496,10 +493,7 @@ impl Event {
             _ => panic!("not supported"),
         };
 
-        Event {
-            ident: ident,
-            data: data,
-        }
+        Event { ident, data }
     }
 
     pub fn from_error(ev: kevent, watcher: &Watcher) -> Event {
@@ -515,7 +509,7 @@ impl Event {
 
         Event {
             data: EventData::Error(io::Error::last_os_error()),
-            ident: ident,
+            ident,
         }
     }
 
