@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1
+
+* Merged !1 as a fix for #3. We properly fill in the `ext` field for `kqueue`
+  extensions on FreeBSD.
+
 ## 1.0.0
 
 ### Breaking changes
