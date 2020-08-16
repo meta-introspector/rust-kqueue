@@ -316,14 +316,12 @@ impl Watcher {
 
     fn delete_kevents(&self, ident: Ident, filter: EventFilter) -> Result<()> {
         let mut kev: Vec<kevent> = Vec::with_capacity(1);
-        kev.push(kevent {
-            ident: ident.as_usize(),
+        kev.push(kevent::new(
+            ident.as_usize(),
             filter,
-            flags: EventFlag::EV_DELETE,
-            fflags: FilterFlag::empty(),
-            data: 0,
-            udata: ptr::null_mut(),
-        });
+            EventFlag::EV_DELETE,
+            FilterFlag::empty(),
+        ));
 
         let ret = unsafe {
             kevent(
@@ -429,18 +427,16 @@ impl Watcher {
                 Ident::Timer(ident) => ident as uintptr_t,
             };
 
-            kevs.push(kevent {
-                ident: raw_ident,
-                filter: watched.filter,
-                flags: if self.opts.clear {
+            kevs.push(kevent::new(
+                raw_ident,
+                watched.filter,
+                if self.opts.clear {
                     EventFlag::EV_ADD | EventFlag::EV_CLEAR
                 } else {
                     EventFlag::EV_ADD
                 },
-                fflags: watched.flags,
-                data: 0,
-                udata: ptr::null_mut(),
-            });
+                watched.flags,
+            ));
         }
 
         let ret = unsafe {
@@ -517,15 +513,12 @@ fn find_file_ident(watcher: &Watcher, fd: RawFd) -> Option<Ident> {
 }
 
 fn get_event(watcher: &Watcher, timeout: Option<Duration>) -> Option<Event> {
-    let mut kev = kevent {
-        ident: 0,
-        data: 0,
-        filter: EventFilter::EVFILT_SYSCOUNT,
-        fflags: FilterFlag::empty(),
-        flags: EventFlag::empty(),
-        udata: ptr::null_mut(),
-    };
-
+    let mut kev = kevent::new(
+        0,
+        EventFilter::EVFILT_SYSCOUNT,
+        EventFlag::empty(),
+        FilterFlag::empty(),
+    );
     let ret = if let Some(ts) = timeout {
         unsafe {
             kevent(
