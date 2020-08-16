@@ -186,7 +186,7 @@ impl PartialEq<Ident> for Ident {
     fn eq(&self, other: &Ident) -> bool {
         match *self {
             Ident::Filename(_, ref name) => {
-                if let &Ident::Filename(_, ref othername) = other {
+                if let Ident::Filename(_, ref othername) = *other {
                     name == othername
                 } else {
                     false
