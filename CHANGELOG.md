@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2
+
+* Fixed #4: Fix bug where wrong data types were used on i386 FreeBSD
+
 ## 1.0.1
 
 * Merged !1 as a fix for #3. We properly fill in the `ext` field for `kqueue`
