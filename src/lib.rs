@@ -461,13 +461,23 @@ impl Watcher {
     }
 
     /// Polls for a new event, with an optional timeout. If no `timeout`
-    /// is passed, then it will block forever.
+    /// is passed, then it will return immediately.
     pub fn poll(&self, timeout: Option<Duration>) -> Option<Event> {
         // poll will not block indefinitely
         // None -> return immediately
         match timeout {
             Some(timeout) => get_event(self, Some(timeout)),
             None => get_event(self, Some(Duration::new(0, 0))),
+        }
+    }
+
+    /// Polls for a new event, with an optional timeout. If no `timeout`
+    /// is passed, then it will block until an event is received.
+    pub fn poll_forever(&self, timeout: Option<Duration>) -> Option<Event> {
+        if timeout.is_some() {
+            self.poll(timeout)
+        } else {
+            get_event(self, None)
         }
     }
 
