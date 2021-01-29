@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.3
+
+Adds:
+
+* #6: Adds a new `Watcher.poll_forever()` method which blocks on new events. This works
+  around buggy behavior in the original `Watcher.poll()` method.
+* !3: Adds an implementation for `std::os::unix::io::AsRawFd` for `Watcher` for
+  nested kqueues.
+
 ## 1.0.2
 
 * Fixed #4: Fix bug where wrong data types were used on i386 FreeBSD

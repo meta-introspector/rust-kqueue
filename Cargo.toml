@@ -1,6 +1,6 @@
 [package]
 name = "kqueue"
-version = "1.0.2"
+version = "1.0.3"
 authors = ["William Orr <will@worrbase.com>"]
 description = "kqueue interface for BSDs"
 license = "MIT"
