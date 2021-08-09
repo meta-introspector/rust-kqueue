@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.4
+
+Fixes:
+
+* Fixes broken NetBSD build
+
 ## 1.0.3
 
 Adds:
