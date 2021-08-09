@@ -1,5 +1,8 @@
 # kqueue
 
+[![Gitlab Pipelines](https://gitlab.com/worr/rust-kqueue/badges/master/pipeline.svg)](https://gitlab.com/worr/rust-kqueue/-/commits/master)
+[![Travis Build Status](https://travis-ci.com/worr/rust-kqueue.svg?branch=master)](https://travis-ci.com/worr/rust-kqueue)
+
 `kqueue(2)` library for rust
 
 `kqueue(2)` is a powerful API in BSDs that allows you to get events based on
