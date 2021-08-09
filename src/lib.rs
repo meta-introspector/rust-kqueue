@@ -1,6 +1,6 @@
 use kqueue_sys::{kevent, kqueue};
 use libc::{pid_t, uintptr_t};
-use std::convert::{AsRef, Into};
+use std::convert::{AsRef, Into, TryInto};
 use std::default::Default;
 use std::fs::File;
 use std::io::{self, Error, Result};
@@ -330,7 +330,7 @@ impl Watcher {
             kevent(
                 self.queue,
                 kev.as_ptr(),
-                kev.len() as i32,
+                (kev.len() as i32).try_into().unwrap(),
                 ptr::null_mut(),
                 0,
                 ptr::null(),
@@ -446,7 +446,7 @@ impl Watcher {
             kevent(
                 self.queue,
                 kevs.as_ptr(),
-                kevs.len() as i32,
+                (kevs.len() as i32).try_into().unwrap(),
                 ptr::null_mut(),
                 0,
                 ptr::null(),
