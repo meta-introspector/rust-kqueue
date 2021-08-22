@@ -8,6 +8,8 @@ test:cargo:
     - cargo fmt -- --check
     - cargo clippy
     - cargo test --workspace --verbose
+  variables:
+    RUST_BACKTRACE: 1
 
 cross:cargo:
   image: rust:1.54-slim

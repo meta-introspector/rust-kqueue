@@ -11,3 +11,7 @@ jobs:
 os:
   - osx
   - freebsd
+
+env:
+  global:
+    - RUST_BACKTRACE=1
