@@ -11,6 +11,9 @@ use std::time::Duration;
 
 pub use kqueue_sys::constants::*;
 
+mod os;
+use crate::os::vnode;
+
 mod time;
 use crate::time::duration_to_timespec;
 
@@ -78,6 +81,15 @@ pub enum Vnode {
 
     /// Access to the file was revoked with `revoke(2)` or the fs was unmounted
     Revoke,
+
+    /// File was opened by a process (FreeBSD-specific)
+    Open,
+
+    /// File was closed and the descriptor had write access (FreeBSD-specific)
+    CloseWrite,
+
+    /// File was closed and the descriptor had read access (FreeBSD-specific)
+    Close,
 }
 
 /// Process events
@@ -106,7 +118,6 @@ pub enum Proc {
     Child(libc::pid_t),
 }
 
-// These need to be OS specific
 /// Event-specific data returned with the event.
 ///
 /// Like much of this library, this is OS-specific. Check `kqueue(2)` for more
@@ -603,7 +614,8 @@ impl Event {
                 } else if ev.fflags.contains(FilterFlag::NOTE_REVOKE) {
                     Vnode::Revoke
                 } else {
-                    panic!("not supported")
+                    // This handles any filter flags that are OS-specific
+                    vnode::handle_vnode_extras(ev.fflags)
                 };
 
                 EventData::Vnode(inner)
@@ -673,6 +685,13 @@ mod tests {
     use std::os::unix::io::{AsRawFd, FromRawFd};
     use std::path::Path;
     use tempfile;
+
+    #[cfg(target_os = "freebsd")]
+    use std::process;
+    #[cfg(target_os = "freebsd")]
+    use std::thread;
+    #[cfg(target_os = "freebsd")]
+    use std::time;
 
     #[test]
     fn test_new_watcher() {
@@ -881,5 +900,73 @@ mod tests {
         assert!(file.write_all(b"foo").is_ok(), "write failed");
         assert!(watcher.iter().next().is_some());
         assert!(nested_watcher.iter().next().is_some());
+    }
+
+    #[test]
+    #[cfg(target_os = "freebsd")]
+    fn test_close_read() {
+        let mut watcher = Watcher::new().expect("new failed");
+
+        {
+            let file = tempfile::NamedTempFile::new().expect("temporary file failed to create");
+
+            let watcher_res = watcher.add_filename(
+                file.path(),
+                EventFilter::EVFILT_VNODE,
+                FilterFlag::NOTE_CLOSE,
+            );
+            assert!(watcher_res.is_ok(), "add failed: {:?}", watcher_res);
+
+            let watch_res = watcher.watch();
+            assert!(watch_res.is_ok(), "watch failed: {:?}", watch_res);
+
+            // we launch this in a separate process since it appears that FreeBSD does not fire
+            // off a NOTE_CLOSE(_WRITE)? event for the same process closing a file descriptor.
+            process::Command::new("cat")
+                .arg(file.path())
+                .spawn()
+                .expect("should spawn a file");
+            thread::sleep(time::Duration::from_secs(1));
+        }
+        let ev = watcher.iter().next().unwrap();
+        match ev.data {
+            EventData::Vnode(Vnode::Close) => assert!(true),
+            _ => assert!(false),
+        };
+    }
+
+    #[test]
+    #[cfg(target_os = "freebsd")]
+    fn test_close_write() {
+        let mut watcher = match Watcher::new() {
+            Ok(wat) => wat,
+            Err(_) => panic!("new failed"),
+        };
+
+        {
+            let file = tempfile::NamedTempFile::new().unwrap();
+
+            let watcher_res = watcher.add_filename(
+                file.path(),
+                EventFilter::EVFILT_VNODE,
+                FilterFlag::NOTE_CLOSE_WRITE,
+            );
+            assert!(watcher_res.is_ok(), "add failed: {:?}", watcher_res);
+
+            let watch_res = watcher.watch();
+            assert!(watch_res.is_ok(), "watch failed: {:?}", watch_res);
+
+            // See above for rationale as to why we use a separate process here
+            process::Command::new("cat")
+                .arg(file.path())
+                .spawn()
+                .expect("should spawn a file");
+            thread::sleep(time::Duration::from_secs(1));
+        }
+        let ev = watcher.iter().next().unwrap();
+        match ev.data {
+            EventData::Vnode(Vnode::CloseWrite) => assert!(true),
+            _ => assert!(false),
+        };
     }
 }
