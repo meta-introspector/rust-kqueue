@@ -684,14 +684,12 @@ mod tests {
     use std::io::Write;
     use std::os::unix::io::{AsRawFd, FromRawFd};
     use std::path::Path;
+    use std::thread;
+    use std::time;
     use tempfile;
 
     #[cfg(target_os = "freebsd")]
     use std::process;
-    #[cfg(target_os = "freebsd")]
-    use std::thread;
-    #[cfg(target_os = "freebsd")]
-    use std::time;
 
     #[test]
     fn test_new_watcher() {
@@ -724,6 +722,9 @@ mod tests {
             .expect("open failed");
 
         new_file.write_all(b"foo").expect("write failed");
+
+        thread::sleep(time::Duration::from_secs(1));
+
         let ev = watcher.iter().next().expect("Could not get a watch");
         match ev.data {
             EventData::Vnode(Vnode::Write) => assert!(true),
@@ -746,6 +747,9 @@ mod tests {
             .expect("add failed");
         watcher.watch().expect("watch failed");
         file.write_all(b"foo").expect("write failed");
+
+        thread::sleep(time::Duration::from_secs(1));
+
         let ev = watcher.iter().next().expect("Didn't get an event");
         match ev.data {
             EventData::Vnode(Vnode::Write) => assert!(true),
@@ -820,6 +824,9 @@ mod tests {
         watcher.watch().expect("watch failed");
         first_file.write_all(b"foo").expect("first write failed");
         second_file.write_all(b"foo").expect("second write failed");
+
+        thread::sleep(time::Duration::from_secs(1));
+
         watcher.iter().next().expect("didn't get any events");
         watcher.iter().next().expect("didn't get any events");
     }
@@ -845,6 +852,9 @@ mod tests {
             .expect("watch failed on nested watcher");
 
         file.write_all(b"foo").expect("write failed");
+
+        thread::sleep(time::Duration::from_secs(1));
+
         watcher.iter().next().expect("didn't get any events");
         nested_watcher.iter().next().expect("didn't get any events");
     }
