@@ -695,46 +695,36 @@ mod tests {
 
     #[test]
     fn test_new_watcher() {
-        let mut watcher = Watcher::new().unwrap();
-        let file = tempfile::tempfile().unwrap();
+        let mut watcher = Watcher::new().expect("new failed");
+        let file = tempfile::tempfile().expect("Couldn't create tempfile");
 
-        assert!(
-            watcher
-                .add_file(&file, EventFilter::EVFILT_VNODE, FilterFlag::NOTE_WRITE)
-                .is_ok(),
-            "add failed"
-        );
-        assert!(watcher.watch().is_ok(), "watch failed");
+        watcher
+            .add_file(&file, EventFilter::EVFILT_VNODE, FilterFlag::NOTE_WRITE)
+            .expect("add failed");
+        watcher.watch().expect("watch failed");
     }
 
     #[test]
     fn test_filename() {
-        let mut watcher = match Watcher::new() {
-            Ok(wat) => wat,
-            Err(_) => panic!("new failed"),
-        };
+        let mut watcher = Watcher::new().expect("new failed");
+        let file = tempfile::NamedTempFile::new().expect("Couldn't create tempfile");
 
-        let file = tempfile::NamedTempFile::new().unwrap();
+        watcher
+            .add_filename(
+                file.path(),
+                EventFilter::EVFILT_VNODE,
+                FilterFlag::NOTE_WRITE,
+            )
+            .expect("add failed");
+        watcher.watch().expect("watch failed");
 
-        assert!(
-            watcher
-                .add_filename(
-                    file.path(),
-                    EventFilter::EVFILT_VNODE,
-                    FilterFlag::NOTE_WRITE
-                )
-                .is_ok(),
-            "add failed"
-        );
-        assert!(watcher.watch().is_ok(), "watch failed");
+        let mut new_file = fs::OpenOptions::new()
+            .write(true)
+            .open(file.path())
+            .expect("open failed");
 
-        let mut new_file = match fs::OpenOptions::new().write(true).open(file.path()) {
-            Ok(fil) => fil,
-            Err(_) => panic!("open failed"),
-        };
-
-        assert!(new_file.write_all(b"foo").is_ok(), "write failed");
-        let ev = watcher.iter().next().unwrap();
+        new_file.write_all(b"foo").expect("write failed");
+        let ev = watcher.iter().next().expect("Could not get a watch");
         match ev.data {
             EventData::Vnode(Vnode::Write) => assert!(true),
             _ => assert!(false),
@@ -748,22 +738,15 @@ mod tests {
 
     #[test]
     fn test_file() {
-        let mut watcher = match Watcher::new() {
-            Ok(wat) => wat,
-            Err(_) => panic!("new failed"),
-        };
+        let mut watcher = Watcher::new().expect("new failed");
+        let mut file = tempfile::tempfile().expect("Could not create tempfile");
 
-        let mut file = tempfile::tempfile().unwrap();
-
-        assert!(
-            watcher
-                .add_file(&file, EventFilter::EVFILT_VNODE, FilterFlag::NOTE_WRITE)
-                .is_ok(),
-            "add failed"
-        );
-        assert!(watcher.watch().is_ok(), "watch failed");
-        assert!(file.write_all(b"foo").is_ok(), "write failed");
-        let ev = watcher.iter().next().unwrap();
+        watcher
+            .add_file(&file, EventFilter::EVFILT_VNODE, FilterFlag::NOTE_WRITE)
+            .expect("add failed");
+        watcher.watch().expect("watch failed");
+        file.write_all(b"foo").expect("write failed");
+        let ev = watcher.iter().next().expect("Didn't get an event");
         match ev.data {
             EventData::Vnode(Vnode::Write) => assert!(true),
             _ => assert!(false),
@@ -777,129 +760,93 @@ mod tests {
 
     #[test]
     fn test_delete_filename() {
-        let mut watcher = match Watcher::new() {
-            Ok(wat) => wat,
-            Err(_) => panic!("new failed"),
-        };
+        let mut watcher = Watcher::new().expect("new failed");
 
-        let file = tempfile::NamedTempFile::new().unwrap();
+        let file = tempfile::NamedTempFile::new().expect("Could not create tempfile");
         let filename = file.path();
 
-        assert!(
-            watcher
-                .add_filename(filename, EventFilter::EVFILT_VNODE, FilterFlag::NOTE_WRITE)
-                .is_ok(),
-            "add failed"
-        );
-        assert!(watcher.watch().is_ok(), "watch failed");
-        assert!(
-            watcher
-                .remove_filename(filename, EventFilter::EVFILT_VNODE)
-                .is_ok(),
-            "delete failed"
-        );
+        watcher
+            .add_filename(filename, EventFilter::EVFILT_VNODE, FilterFlag::NOTE_WRITE)
+            .expect("add failed");
+        watcher.watch().expect("watch failed");
+        watcher
+            .remove_filename(filename, EventFilter::EVFILT_VNODE)
+            .expect("delete failed");
     }
 
     #[test]
     fn test_dupe() {
-        let mut watcher = match Watcher::new() {
-            Ok(wat) => wat,
-            Err(_) => panic!("new failed"),
-        };
-
-        let file = tempfile::NamedTempFile::new().unwrap();
+        let mut watcher = Watcher::new().expect("new failed");
+        let file = tempfile::NamedTempFile::new().expect("Couldn't create tempfile");
         let filename = file.path();
 
-        assert!(
-            watcher
-                .add_filename(filename, EventFilter::EVFILT_VNODE, FilterFlag::NOTE_WRITE)
-                .is_ok(),
-            "add failed"
-        );
-        assert!(
-            watcher
-                .add_filename(filename, EventFilter::EVFILT_VNODE, FilterFlag::NOTE_WRITE)
-                .is_ok(),
-            "second add failed"
-        );
+        watcher
+            .add_filename(filename, EventFilter::EVFILT_VNODE, FilterFlag::NOTE_WRITE)
+            .expect("add failed");
+        watcher
+            .add_filename(filename, EventFilter::EVFILT_VNODE, FilterFlag::NOTE_WRITE)
+            .expect("second add failed");
 
-        assert!(watcher.watched.len() == 1);
+        assert_eq!(
+            watcher.watched.len(),
+            1,
+            "Did not get an expected number of events"
+        );
     }
 
     #[test]
     fn test_two_files() {
-        let mut watcher = match Watcher::new() {
-            Ok(wat) => wat,
-            Err(_) => panic!("new failed"),
-        };
+        let mut watcher = Watcher::new().expect("new failed");
 
-        let mut first_file = tempfile::tempfile().unwrap();
-        let mut second_file = tempfile::tempfile().unwrap();
+        let mut first_file = tempfile::tempfile().expect("Unable to create first temporary file");
+        let mut second_file = tempfile::tempfile().expect("Unable to create second temporary file");
 
-        assert!(
-            watcher
-                .add_file(
-                    &first_file,
-                    EventFilter::EVFILT_VNODE,
-                    FilterFlag::NOTE_WRITE
-                )
-                .is_ok(),
-            "add failed"
-        );
+        watcher
+            .add_file(
+                &first_file,
+                EventFilter::EVFILT_VNODE,
+                FilterFlag::NOTE_WRITE,
+            )
+            .expect("add failed");
 
-        assert!(
-            watcher
-                .add_file(
-                    &second_file,
-                    EventFilter::EVFILT_VNODE,
-                    FilterFlag::NOTE_WRITE
-                )
-                .is_ok(),
-            "add failed"
-        );
+        watcher
+            .add_file(
+                &second_file,
+                EventFilter::EVFILT_VNODE,
+                FilterFlag::NOTE_WRITE,
+            )
+            .expect("add failed");
 
-        assert!(watcher.watch().is_ok(), "watch failed");
-        assert!(first_file.write_all(b"foo").is_ok(), "write failed");
-        assert!(second_file.write_all(b"foo").is_ok(), "write failed");
-        assert!(watcher.iter().next().is_some());
-        assert!(watcher.iter().next().is_some());
+        watcher.watch().expect("watch failed");
+        first_file.write_all(b"foo").expect("first write failed");
+        second_file.write_all(b"foo").expect("second write failed");
+        watcher.iter().next().expect("didn't get any events");
+        watcher.iter().next().expect("didn't get any events");
     }
 
     #[test]
     fn test_nested_kqueue() {
-        let mut watcher = match Watcher::new() {
-            Ok(wat) => wat,
-            Err(_) => panic!("new failed for main watcher"),
-        };
-        let mut nested_watcher = match Watcher::new() {
-            Ok(wat) => wat,
-            Err(_) => panic!("new failed for nested watcher"),
-        };
+        let mut watcher = Watcher::new().expect("Failed to create main watcher");
+        let mut nested_watcher = Watcher::new().expect("Failed to create nested watcher");
 
         let kqueue_file = unsafe { fs::File::from_raw_fd(nested_watcher.as_raw_fd()) };
-        assert!(
-            watcher
-                .add_file(&kqueue_file, EventFilter::EVFILT_READ, FilterFlag::empty())
-                .is_ok(),
-            "add_file failed for main watcher"
-        );
+        watcher
+            .add_file(&kqueue_file, EventFilter::EVFILT_READ, FilterFlag::empty())
+            .expect("add_file failed for main watcher");
 
-        let mut file = tempfile::tempfile().unwrap();
-        assert!(
-            nested_watcher
-                .add_file(&file, EventFilter::EVFILT_VNODE, FilterFlag::NOTE_WRITE,)
-                .is_ok(),
-            "add_file failed for nested watcher"
-        );
+        let mut file = tempfile::tempfile().expect("Couldn't create tempfile");
+        nested_watcher
+            .add_file(&file, EventFilter::EVFILT_VNODE, FilterFlag::NOTE_WRITE)
+            .expect("add_file failed for nested watcher");
 
-        assert!(watcher.watch().is_ok(), "watch failed on main watcher");
-        assert!(
-            nested_watcher.watch().is_ok(),
-            "watch failed on nested watcher"
-        );
-        assert!(file.write_all(b"foo").is_ok(), "write failed");
-        assert!(watcher.iter().next().is_some());
-        assert!(nested_watcher.iter().next().is_some());
+        watcher.watch().expect("watch failed on main watcher");
+        nested_watcher
+            .watch()
+            .expect("watch failed on nested watcher");
+
+        file.write_all(b"foo").expect("write failed");
+        watcher.iter().next().expect("didn't get any events");
+        nested_watcher.iter().next().expect("didn't get any events");
     }
 
     #[test]
@@ -909,16 +856,14 @@ mod tests {
 
         {
             let file = tempfile::NamedTempFile::new().expect("temporary file failed to create");
-
-            let watcher_res = watcher.add_filename(
-                file.path(),
-                EventFilter::EVFILT_VNODE,
-                FilterFlag::NOTE_CLOSE,
-            );
-            assert!(watcher_res.is_ok(), "add failed: {:?}", watcher_res);
-
-            let watch_res = watcher.watch();
-            assert!(watch_res.is_ok(), "watch failed: {:?}", watch_res);
+            watcher
+                .add_filename(
+                    file.path(),
+                    EventFilter::EVFILT_VNODE,
+                    FilterFlag::NOTE_CLOSE,
+                )
+                .expect("add failed");
+            watcher.watch().expect("watch failed");
 
             // we launch this in a separate process since it appears that FreeBSD does not fire
             // off a NOTE_CLOSE(_WRITE)? event for the same process closing a file descriptor.
@@ -928,7 +873,7 @@ mod tests {
                 .expect("should spawn a file");
             thread::sleep(time::Duration::from_secs(1));
         }
-        let ev = watcher.iter().next().unwrap();
+        let ev = watcher.iter().next().expect("did not receive event");
         match ev.data {
             EventData::Vnode(Vnode::Close) => assert!(true),
             _ => assert!(false),
@@ -944,17 +889,15 @@ mod tests {
         };
 
         {
-            let file = tempfile::NamedTempFile::new().unwrap();
-
-            let watcher_res = watcher.add_filename(
-                file.path(),
-                EventFilter::EVFILT_VNODE,
-                FilterFlag::NOTE_CLOSE_WRITE,
-            );
-            assert!(watcher_res.is_ok(), "add failed: {:?}", watcher_res);
-
-            let watch_res = watcher.watch();
-            assert!(watch_res.is_ok(), "watch failed: {:?}", watch_res);
+            let file = tempfile::NamedTempFile::new().expect("couldn't create tempfile");
+            watcher
+                .add_filename(
+                    file.path(),
+                    EventFilter::EVFILT_VNODE,
+                    FilterFlag::NOTE_CLOSE_WRITE,
+                )
+                .expect("add failed");
+            watcher.watch().expect("watch failed");
 
             // See above for rationale as to why we use a separate process here
             process::Command::new("cat")
@@ -963,7 +906,7 @@ mod tests {
                 .expect("should spawn a file");
             thread::sleep(time::Duration::from_secs(1));
         }
-        let ev = watcher.iter().next().unwrap();
+        let ev = watcher.iter().next().expect("didn't get an event");
         match ev.data {
             EventData::Vnode(Vnode::CloseWrite) => assert!(true),
             _ => assert!(false),
