@@ -689,7 +689,6 @@ mod tests {
     use std::path::Path;
     use std::thread;
     use std::time;
-    use tempfile;
 
     #[cfg(target_os = "freebsd")]
     use std::process;
@@ -729,14 +728,11 @@ mod tests {
         thread::sleep(time::Duration::from_secs(1));
 
         let ev = watcher.iter().next().expect("Could not get a watch");
-        match ev.data {
-            EventData::Vnode(Vnode::Write) => assert!(true),
-            _ => assert!(false),
-        };
+        assert!(matches!(ev.data, EventData::Vnode(Vnode::Write)));
 
         match ev.ident {
             Ident::Filename(_, name) => assert!(Path::new(&name) == file.path()),
-            _ => assert!(false),
+            _ => panic!(),
         };
     }
 
@@ -754,15 +750,9 @@ mod tests {
         thread::sleep(time::Duration::from_secs(1));
 
         let ev = watcher.iter().next().expect("Didn't get an event");
-        match ev.data {
-            EventData::Vnode(Vnode::Write) => assert!(true),
-            _ => assert!(false),
-        };
 
-        match ev.ident {
-            Ident::Fd(_) => assert!(true),
-            _ => assert!(false),
-        };
+        assert!(matches!(ev.data, EventData::Vnode(Vnode::Write)));
+        assert!(matches!(ev.ident, Ident::Fd(_)));
     }
 
     #[test]
@@ -887,10 +877,7 @@ mod tests {
             thread::sleep(time::Duration::from_secs(1));
         }
         let ev = watcher.iter().next().expect("did not receive event");
-        match ev.data {
-            EventData::Vnode(Vnode::Close) => assert!(true),
-            _ => assert!(false),
-        };
+        assert!(matches!(ev.data, EventData::Vnode(Vnode::Close)));
     }
 
     #[test]
@@ -920,9 +907,6 @@ mod tests {
             thread::sleep(time::Duration::from_secs(1));
         }
         let ev = watcher.iter().next().expect("didn't get an event");
-        match ev.data {
-            EventData::Vnode(Vnode::CloseWrite) => assert!(true),
-            _ => assert!(false),
-        };
+        assert!(matches!(ev.data, EventData::Vnode(Vnode::CloseWrite)));
     }
 }
