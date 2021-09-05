@@ -184,6 +184,9 @@ impl Default for KqueueOpts {
     }
 }
 
+// We don't have enough information to turn a `usize` into
+// an `Ident`, so we only implement `Into<usize>` here.
+#[allow(clippy::from_over_into)]
 impl Into<usize> for Ident {
     fn into(self) -> usize {
         match self {
@@ -329,18 +332,19 @@ impl Watcher {
     }
 
     fn delete_kevents(&self, ident: Ident, filter: EventFilter) -> Result<()> {
-        let mut kev: Vec<kevent> = Vec::with_capacity(1);
-        kev.push(kevent::new(
+        let kev = vec![kevent::new(
             ident.as_usize(),
             filter,
             EventFlag::EV_DELETE,
             FilterFlag::empty(),
-        ));
+        )];
 
         let ret = unsafe {
             kevent(
                 self.queue,
                 kev.as_ptr(),
+                // On NetBSD, this is passed as a usize, not i32
+                #[allow(clippy::useless_conversion)]
                 (kev.len() as i32).try_into().unwrap(),
                 ptr::null_mut(),
                 0,
@@ -457,6 +461,8 @@ impl Watcher {
             kevent(
                 self.queue,
                 kevs.as_ptr(),
+                // On NetBSD, this is passed as a usize, not i32
+                #[allow(clippy::useless_conversion)]
                 (kevs.len() as i32).try_into().unwrap(),
                 ptr::null_mut(),
                 0,
@@ -656,10 +662,7 @@ impl Event {
 
     #[doc(hidden)]
     pub fn is_err(&self) -> bool {
-        match self.data {
-            EventData::Error(_) => true,
-            _ => false,
-        }
+        matches!(self.data, EventData::Error(_))
     }
 }
 
