@@ -10,6 +10,7 @@ test:cargo:
     - cargo test --workspace --verbose
   variables:
     RUST_BACKTRACE: 1
+    RUSTFLAGS: "-C link-args=-L/usr/local/lib"
 
 cross:cargo:
   image: rust:1.54-slim
