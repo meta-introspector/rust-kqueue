@@ -14,9 +14,7 @@ abstraction over similar APIs in cross-platform code.
 
 ## Docs
 
-I don't recommend using https://docs.rs for documentation, since the builds
-aren't done on BSD nodes. I host documentation at
-https://docs.worrbase.com/rust/kqueue/ .
+Docs are mirrored here: https://docs.worrbase.com/rust/kqueue/ .
 
 ## Examples
 
