@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.5
+
+Adds:
+
+* docs.rs support
+
+Fixes:
+
+* Fixes broken 32bit builds
+
 ## 1.0.4
 
 Fixes:
