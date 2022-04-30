@@ -1,9 +1,9 @@
 # kqueue
 
 [![Gitlab
-Pipelines](https://gitlab.com/rust-kqueue/rust-kqueue/badges/master/pipeline.svg)](https://gitlab.com/rust-kqueue/rust-kqueue/-/commits/master)
+Pipelines](https://gitlab.com/rust-kqueue/rust-kqueue/badges/main/pipeline.svg)](https://gitlab.com/rust-kqueue/rust-kqueue/-/commits/main)
 [![Travis Build
-Status](https://travis-ci.com/worr/rust-kqueue.svg?branch=master)](https://travis-ci.com/gitlab/worr/rust-kqueue)
+Status](https://travis-ci.com/worr/rust-kqueue.svg?branch=main)](https://travis-ci.com/gitlab/worr/rust-kqueue)
 
 `kqueue(2)` library for rust
 
