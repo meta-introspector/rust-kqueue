@@ -33,3 +33,6 @@ cross:cargo:
   script:
     - rustc --version && cargo --version  # Print version info for debugging
     - cargo build --target $TARGET
+
+include:
+  - template: Code-Quality.gitlab-ci.yml
