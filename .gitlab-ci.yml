@@ -27,7 +27,10 @@ cross:cargo:
       - TARGET: x86_64-unknown-netbsd
       - TARGET: x86_64-unknown-freebsd
       - TARGET: i686-unknown-freebsd
+      - TARGET: aarch64-apple-darwin
       - TARGET: x86_64-apple-darwin
+      - TARGET: aarch64-apple-ios
+      - TARGET: x86_64-apple-ios
   before_script:
     - rustup target add $TARGET
   script:
