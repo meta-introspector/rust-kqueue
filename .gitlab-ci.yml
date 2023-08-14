@@ -1,14 +1,38 @@
 ---
+.macos_saas_runners:
+  tags:
+    - saas-macos-medium-m1
+  image: macos-12-xcode-14
+  before_script: |
+    if [[ "$(uname -s)" == "Darwin" ]]; then
+      brew remove rust
+      brew install rustup-init
+      rustup-init -y --default-toolchain nightly
+      source ~/.cargo/env
+      export PATH="~/.cargo/bin:${PATH}"
+      cargo install gitlab-report cargo-audit
+    fi
+  variables:
+    HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1
+    HOMEBREW_NO_AUTO_UPDATE: 1
+    HOMEBREW_NO_INSTALL_CLEANUP: 1
+    HOMEBREW_NO_ANALYTICS: 1
+
 stages:
   - build
   - test
   - perf
 
-test:reports:
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+
+.test:reports:
   allow_failure: true
   stage: test
-  tags:
-    - openbsd
   script:
     - rustc --version && cargo --version  # Print version info for debugging
     - cargo clippy --message-format=json --all-targets --all-features
@@ -30,6 +54,9 @@ test:reports:
   variables:
     RUST_BACKTRACE: 1
   artifacts:
+    name: dhat-report
+    paths:
+      - dhat-heap.json
     reports:
       junit: report.xml
       codequality: gl-code-quality-report.json
@@ -43,15 +70,24 @@ test:reports:
       - target/debug/examples
       - target/debug/incremental
 
+test:reports:openbsd:
+  extends:
+    - .test:reports
+  tags:
+    - openbsd
+
+test:reports:macos:
+  extends:
+    - .macos_saas_runners
+    - .test:reports
+
 # Unfortunately, the easiest way to get good reports is to separate
 # the human-readable test phase from the report-generating test phase.
 # Normally, Gitlab does this via having a separate step for generating
 # reports. Since we do this specially, we have to cobble it together.
 # Thanks to caching, this shouldn't have a huge impact on build times.
-test:cargo:
+.test:cargo:
   stage: test
-  tags:
-    - openbsd
   script:
     - rustc --version && cargo --version  # Print version info for debugging
     - cargo fmt -- --check
@@ -66,6 +102,17 @@ test:cargo:
       - target/debug/deps
       - target/debug/examples
       - target/debug/incremental
+
+test:cargo:openbsd:
+  extends:
+    - .test:cargo
+  tags:
+    - openbsd
+
+test:cargo:macos:
+  extends:
+    - .macos_saas_runners
+    - .test:cargo
 
 cross:cargo:
   image: rust:1.68-slim

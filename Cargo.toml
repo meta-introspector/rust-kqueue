@@ -30,6 +30,7 @@ libc = "^0.2.17"
 
 [dev-dependencies]
 criterion = { version = "0.5", features = ["html_reports"] }
+dhat = "0.3.2"
 tempfile = "3.1.0"
 
 [[bench]]

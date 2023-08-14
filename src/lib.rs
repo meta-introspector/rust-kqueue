@@ -333,7 +333,7 @@ impl Watcher {
     }
 
     fn delete_kevents(&self, ident: Ident, filter: EventFilter) -> Result<()> {
-        let kev = vec![kevent::new(
+        let kev = &[kevent::new(
             ident.as_usize(),
             filter,
             EventFlag::EV_DELETE,
