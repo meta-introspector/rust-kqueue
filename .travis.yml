@@ -15,3 +15,7 @@ os:
 env:
   global:
     - RUST_BACKTRACE=1
+
+before_script:
+  - git config --global user.name travis
+  - git config --global user.email travis@travis.travis
