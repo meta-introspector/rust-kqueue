@@ -600,7 +600,7 @@ impl Event {
                 } else if ev.fflags.contains(FilterFlag::NOTE_CHILD) {
                     Proc::Child(ev.data as libc::pid_t)
                 } else {
-                    panic!("not supported: {:?}", ev.fflags)
+                    panic!("proc filterflag not supported: {:?}", ev.fflags)
                 };
 
                 EventData::Proc(inner)
@@ -627,7 +627,7 @@ impl Event {
 
                 EventData::Vnode(inner)
             }
-            _ => panic!("not supported"),
+            _ => panic!("eventfilter not supported: {:?}", ev.filter),
         };
 
         let ident = match ev.filter {

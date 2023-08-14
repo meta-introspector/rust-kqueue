@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0
+
+Adds:
+
+* Better error messages for panics
+
 ## 1.0.8
 
 Adds:
