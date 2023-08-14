@@ -1,4 +1,9 @@
 ---
+stages:
+  - build
+  - test
+  - perf
+
 test:reports:
   allow_failure: true
   stage: test
@@ -63,7 +68,7 @@ test:cargo:
       - target/debug/incremental
 
 cross:cargo:
-  image: rust:1.54-slim
+  image: rust:1.68-slim
   stage: build
   tags:
     - docker
@@ -81,3 +86,27 @@ cross:cargo:
   script:
     - rustc --version && cargo --version  # Print version info for debugging
     - cargo build --target $TARGET
+
+perf:criterion:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  stage: perf
+  tags:
+    - openbsd
+  script:
+    - rustc --version && cargo --version  # Print version info for debugging
+    - git checkout "origin/${CI_DEFAULT_BRANCH}"
+    - cargo bench
+    - git checkout "origin/${CI_MERGE_REQUEST_SOURCE_BRANCH_NAME}"
+    - cargo bench
+  artifacts:
+    name: criterion-report
+    paths:
+      - target/criterion
+  cache:
+    key: perf
+    paths:
+      - target/release/build
+      - target/release/deps
+      - target/release/examples
+      - target/release/incremental
