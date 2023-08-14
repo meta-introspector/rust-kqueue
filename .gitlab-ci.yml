@@ -5,17 +5,32 @@ test:cargo:
     - openbsd
   script:
     - rustc --version && cargo --version  # Print version info for debugging
-    - cargo install cargo2junit
+    - cargo install gitlab-report cargo-audit
     - cargo fmt -- --check
-    - cargo clippy --all-targets --all-features -- -D warnings
-    - cargo test --workspace --verbose -- -Z unstable-options --format json --report-time | tee results.json
-    - ~/.cargo/bin/cargo2junit < results.json > results.xml
+    - cargo clippy --message-format=json --all-targets --all-features -- -D warnings | gitlab-report -p clippy > gl-code-quality-report.json
+    - cargo test --workspace --verbose -- -Z unstable-options --format json --report-time | gitlab-report -p test > report.xml
+    - LD_LIBRARY_PATH=/usr/local/lib/eopenssl31 cargo audit --json | gitlab-report -p audit -f gl-dep-scan > gl-dep-report.json
   variables:
     RUST_BACKTRACE: 1
-    RUSTFLAGS: "-C link-args=-L/usr/local/lib"
+    RUSTFLAGS: "-C link-args=-L/usr/local/lib/eopenssl31 -C link-args=-L/usr/local/lib"
+    LDFLAGS: "-L/usr/local/lib/eopenssl31"
+    CFLAGS: "-I/usr/local/include/eopenssl31"
   artifacts:
     reports:
-      junit: results.xml
+      junit: report.xml
+      codequality: gl-code-quality-report.json
+      dependency_scanning: gl-dep-report.json
+  cache:
+    key: deps
+    paths:
+      - target/debug/build
+      - target/debug/deps
+      - target/debug/examples
+      - target/debug/incremental
+      - target/release/build
+      - target/release/deps
+      - target/release/examples
+      - target/release/incremental
 
 cross:cargo:
   image: rust:1.54-slim
@@ -36,10 +51,3 @@ cross:cargo:
   script:
     - rustc --version && cargo --version  # Print version info for debugging
     - cargo build --target $TARGET
-
-include:
-  - template: Code-Quality.gitlab-ci.yml
-
-code_quality:
-  tags:
-    - docker
