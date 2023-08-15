@@ -15,3 +15,5 @@ install:tooling:
       -Wl,-rpath,/usr/local/lib/eopenssl31
     CFLAGS: -I/usr/local/include/eopenssl31
       -Wl,-rpath,/usr/local/lib/eopenssl31
+  after_script:
+    - rm -rf /tmp/cargo-install*
