@@ -1,0 +1,17 @@
+---
+install:tooling:
+  tags:
+    - openbsd
+  script:
+    - rustc --version && cargo --version  # Print version info for debugging
+    - cargo install --force gitlab-report cargo-audit
+  variables:
+    RUST_BACKTRACE: 1
+    RUSTFLAGS:
+      -C link-args=-L/usr/local/lib/eopenssl31
+      -C link-args=-Wl,-rpath,/usr/local/lib/eopenssl31
+      -C link-args=-L/usr/local/lib
+    LDFLAGS: -L/usr/local/lib/eopenssl31
+      -Wl,-rpath,/usr/local/lib/eopenssl31
+    CFLAGS: -I/usr/local/include/eopenssl31
+      -Wl,-rpath,/usr/local/lib/eopenssl31
