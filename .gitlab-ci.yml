@@ -1,18 +1,34 @@
-# Use cargo to test the project
-test:cargo:
+---
+test:reports:
+  allow_failure: true
   stage: test
   tags:
     - openbsd
   script:
     - rustc --version && cargo --version  # Print version info for debugging
     - cargo install gitlab-report cargo-audit
-    - cargo fmt -- --check
-    - cargo clippy --message-format=json --all-targets --all-features -- -D warnings | gitlab-report -p clippy > gl-code-quality-report.json
-    - cargo test --workspace --verbose -- -Z unstable-options --format json --report-time | gitlab-report -p test > report.xml
-    - LD_LIBRARY_PATH=/usr/local/lib/eopenssl31 cargo audit --json | gitlab-report -p audit -f gl-dep-scan > gl-dep-report.json
+    - cargo clippy --message-format=json --all-targets --all-features
+        -- -D warnings
+        | gitlab-report -p clippy
+        > gl-code-quality-report.json
+        || true
+    # Coverage testing would go here. However, OpenBSD rust is not built
+    # with the required tooling for profiling builds.
+    - cargo test --workspace --verbose
+        -- -Z unstable-options --format json --report-time
+        | gitlab-report -p test
+        > report.xml
+        || true
+    - LD_LIBRARY_PATH=/usr/local/lib/eopenssl31
+        cargo audit --json
+        | gitlab-report -p audit -f gl-dep-scan
+        > gl-dep-report.json
+        || true
   variables:
     RUST_BACKTRACE: 1
-    RUSTFLAGS: "-C link-args=-L/usr/local/lib/eopenssl31 -C link-args=-L/usr/local/lib"
+    RUSTFLAGS:
+      -C link-args=-L/usr/local/lib/eopenssl31
+      -C link-args=-L/usr/local/lib
     LDFLAGS: "-L/usr/local/lib/eopenssl31"
     CFLAGS: "-I/usr/local/include/eopenssl31"
   artifacts:
@@ -20,6 +36,7 @@ test:cargo:
       junit: report.xml
       codequality: gl-code-quality-report.json
       dependency_scanning: gl-dep-report.json
+    expire_in: 1 month
   cache:
     key: deps
     paths:
@@ -27,10 +44,30 @@ test:cargo:
       - target/debug/deps
       - target/debug/examples
       - target/debug/incremental
-      - target/release/build
-      - target/release/deps
-      - target/release/examples
-      - target/release/incremental
+
+# Unfortunately, the easiest way to get good reports is to separate
+# the human-readable test phase from the report-generating test phase.
+# Normally, Gitlab does this via having a separate step for generating
+# reports. Since we do this specially, we have to cobble it together.
+# Thanks to caching, this shouldn't have a huge impact on build times.
+test:cargo:
+  stage: test
+  tags:
+    - openbsd
+  script:
+    - rustc --version && cargo --version  # Print version info for debugging
+    - cargo fmt -- --check
+    - cargo clippy --all-targets --all-features -- -D warnings
+    - cargo test --workspace --verbose -- -Z unstable-options --report-time
+  variables:
+    RUST_BACKTRACE: 1
+  cache:
+    key: deps
+    paths:
+      - target/debug/build
+      - target/debug/deps
+      - target/debug/examples
+      - target/debug/incremental
 
 cross:cargo:
   image: rust:1.54-slim
