@@ -52,7 +52,7 @@ workflow:
         > gl-dep-report.json
         || true
   variables:
-    RUST_BACKTRACE: 1
+    RUST_BACKTRACE: full
   artifacts:
     name: dhat-report
     paths:
@@ -94,7 +94,7 @@ test:reports:macos:
     - cargo clippy --all-targets --all-features -- -D warnings
     - cargo test --workspace --verbose -- -Z unstable-options --report-time
   variables:
-    RUST_BACKTRACE: 1
+    RUST_BACKTRACE: full
   cache:
     key: deps
     paths:
@@ -146,6 +146,8 @@ perf:criterion:
     - cargo bench
     - git checkout "origin/${CI_MERGE_REQUEST_SOURCE_BRANCH_NAME}"
     - cargo bench
+  variables:
+    RUST_BACKTRACE: full
   artifacts:
     name: criterion-report
     paths:
