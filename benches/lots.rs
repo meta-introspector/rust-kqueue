@@ -57,7 +57,7 @@ fn bench_del(c: &mut Criterion) {
         .map(|i| if i == 0 { 1 } else { i })
     {
         group.throughput(criterion::Throughput::Elements(nofiles as u64));
-        group.bench_with_input(BenchmarkId::new("add lots", nofiles), &fils, |b, fils| {
+        group.bench_with_input(BenchmarkId::new("del lots", nofiles), &fils, |b, fils| {
             b.iter_batched(
                 || {
                     let mut w = Watcher::new().unwrap();
