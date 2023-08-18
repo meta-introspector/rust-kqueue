@@ -53,6 +53,7 @@ workflow:
         || true
   variables:
     RUST_BACKTRACE: full
+    CARGO_REGISTRIES_CRATES_IO_PROTOCOL: sparse
   artifacts:
     name: dhat-report
     paths:
@@ -95,6 +96,7 @@ test:reports:macos:
     - cargo test --workspace --verbose -- -Z unstable-options --report-time
   variables:
     RUST_BACKTRACE: full
+    CARGO_REGISTRIES_CRATES_IO_PROTOCOL: sparse
   cache:
     key: deps
     paths:
@@ -148,6 +150,7 @@ perf:criterion:
     - cargo bench
   variables:
     RUST_BACKTRACE: full
+    CARGO_REGISTRIES_CRATES_IO_PROTOCOL: sparse
   artifacts:
     name: criterion-report
     paths:
