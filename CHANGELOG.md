@@ -6,6 +6,10 @@ Adds:
 
 * Better error messages for panics
 
+Fixes:
+
+* Don't leak file descriptors when removing filenames from being watched
+
 ## 1.0.8
 
 Adds:

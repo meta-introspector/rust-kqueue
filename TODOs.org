@@ -7,6 +7,7 @@
 *** TODO Express which filters are appropriate for which functions in the type system
 *** TODO Watcher is a trait, ~UncheckedWatcher~ and ~UncheckedWatcher~ impl it
 *** TODO Redo API kinda like notify's
+*** TODO use ~OwnedFd~ instead of ~RawFd~
 
 ** Non-breaking
 
@@ -20,4 +21,3 @@
 *** TODO iterator with a timeout?
 *** TODO ~UncheckedWatcher~
 *** TODO async api
-*** TODO use ~OwnedFd~ instead of ~RawFd~

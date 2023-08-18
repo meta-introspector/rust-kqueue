@@ -1,5 +1,5 @@
 use kqueue_sys::{kevent, kqueue};
-use libc::{pid_t, uintptr_t};
+use libc::{close, pid_t, uintptr_t};
 use std::convert::{AsRef, Into, TryFrom, TryInto};
 use std::default::Default;
 use std::fs::File;
@@ -405,7 +405,13 @@ impl Watcher {
             .collect();
 
         self.watched = new_watched;
-        self.delete_kevents(Ident::Fd(fd), filter)
+        let ret = self.delete_kevents(Ident::Fd(fd), filter);
+        let close_err = unsafe { close(fd) };
+        if close_err != 0 {
+            Err(Error::from_raw_os_error(close_err))
+        } else {
+            ret
+        }
     }
 
     /// Removes an fd from a `Watcher`
