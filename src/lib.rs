@@ -507,7 +507,7 @@ impl Watcher {
 
     /// Creates an iterator that iterates over the queue. This iterator will block
     /// until a new event is received.
-    pub fn iter(&self) -> EventIter {
+    pub fn iter(&self) -> EventIter<'_> {
         EventIter { watcher: self }
     }
 }

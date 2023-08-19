@@ -9,7 +9,7 @@ categories = ["os::unix-apis", "filesystem"]
 repository = "https://gitlab.com/rust-kqueue/rust-kqueue"
 readme = "README.md"
 documentation = "https://docs.worrbase.com/rust/kqueue/"
-edition = "2018"
+edition = "2021"
 
 [package.metadata.docs.rs]
 targets = [

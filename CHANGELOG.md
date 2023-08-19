@@ -5,6 +5,7 @@
 Adds:
 
 * Better error messages for panics
+* Rust Edition 2021
 
 Fixes:
 
