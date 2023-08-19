@@ -10,6 +10,7 @@ Adds:
 Fixes:
 
 * Don't leak file descriptors when removing filenames from being watched
+* Reduce memory usage when starting a new watcher
 
 ## 1.0.8
 

@@ -441,28 +441,30 @@ impl Watcher {
     /// be called before `Watcher.iter()` or `Watcher.poll()` to actually
     /// start listening for events.
     pub fn watch(&mut self) -> Result<()> {
-        let mut kevs: Vec<kevent> = Vec::new();
+        let kevs: Vec<kevent> = self
+            .watched
+            .iter()
+            .map(|watched| {
+                let raw_ident = match watched.ident {
+                    Ident::Fd(fd) => fd as uintptr_t,
+                    Ident::Filename(fd, _) => fd as uintptr_t,
+                    Ident::Pid(pid) => pid as uintptr_t,
+                    Ident::Signal(sig) => sig as uintptr_t,
+                    Ident::Timer(ident) => ident as uintptr_t,
+                };
 
-        for watched in &self.watched {
-            let raw_ident = match watched.ident {
-                Ident::Fd(fd) => fd as uintptr_t,
-                Ident::Filename(fd, _) => fd as uintptr_t,
-                Ident::Pid(pid) => pid as uintptr_t,
-                Ident::Signal(sig) => sig as uintptr_t,
-                Ident::Timer(ident) => ident as uintptr_t,
-            };
-
-            kevs.push(kevent::new(
-                raw_ident,
-                watched.filter,
-                if self.opts.clear {
-                    EventFlag::EV_ADD | EventFlag::EV_CLEAR
-                } else {
-                    EventFlag::EV_ADD
-                },
-                watched.flags,
-            ));
-        }
+                kevent::new(
+                    raw_ident,
+                    watched.filter,
+                    if self.opts.clear {
+                        EventFlag::EV_ADD | EventFlag::EV_CLEAR
+                    } else {
+                        EventFlag::EV_ADD
+                    },
+                    watched.flags,
+                )
+            })
+            .collect();
 
         let ret = unsafe {
             kevent(

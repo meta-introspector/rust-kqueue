@@ -35,8 +35,8 @@ fn test_rm_hundred() {
     drop(w);
 
     let stats = dhat::HeapStats::get();
-    dhat::assert_eq!(stats.total_blocks, 582);
-    dhat::assert_eq!(stats.total_bytes, 585_484);
+    dhat::assert_eq!(stats.total_blocks, 577);
+    dhat::assert_eq!(stats.total_bytes, 580_620);
 
     dhat::assert_eq!(stats.curr_blocks, 0);
     dhat::assert_eq!(stats.curr_bytes, 0);
