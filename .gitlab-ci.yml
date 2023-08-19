@@ -7,6 +7,7 @@ install:tooling:
     - cargo install --force gitlab-report cargo-audit
   variables:
     RUST_BACKTRACE: 1
+    CARGO_REGISTRIES_CRATES_IO_PROTOCOL: sparse
     RUSTFLAGS:
       -C link-args=-L/usr/local/lib/eopenssl31
       -C link-args=-Wl,-rpath,/usr/local/lib/eopenssl31
@@ -17,3 +18,9 @@ install:tooling:
       -Wl,-rpath,/usr/local/lib/eopenssl31
   after_script:
     - rm -rf /tmp/cargo-install*
+
+cache:clear:
+  tags:
+    - openbsd
+  script:
+    - rm -rf /home/gitlab/cache/rust-kqueue/rust-kqueue
