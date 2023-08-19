@@ -11,6 +11,8 @@ Fixes:
 
 * Don't leak file descriptors when removing filenames from being watched
 * Reduce memory usage when starting a new watcher
+* Don't leak file descriptors when removing fd's from being watched (see commit
+  for rationale)
 
 ## 1.0.8
 

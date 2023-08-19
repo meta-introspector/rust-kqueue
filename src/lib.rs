@@ -44,6 +44,11 @@ pub struct Watched {
 /// Each `Watcher` is backed by a `kqueue(2)` queue. These resources are freed
 /// on the `Watcher`s destruction. If the destructor cannot run for whatever
 /// reason, the underlying kernel object will be leaked.
+///
+/// Files and file descriptors given to the `Watcher` are presumed to be owned
+/// by the `Watcher`, and will be closed when they're removed from the `Watcher`
+/// or on `Drop`. In a future version, the API will make this explicit via
+/// `OwnedFd`s
 #[derive(Debug)]
 pub struct Watcher {
     watched: Vec<Watched>,
@@ -414,7 +419,7 @@ impl Watcher {
         }
     }
 
-    /// Removes an fd from a `Watcher`
+    /// Removes an fd from a `Watcher`. This closes the fd.
     pub fn remove_fd(&mut self, fd: RawFd, filter: EventFilter) -> Result<()> {
         let new_watched = self
             .watched
@@ -429,7 +434,13 @@ impl Watcher {
             .collect();
 
         self.watched = new_watched;
-        self.delete_kevents(Ident::Fd(fd), filter)
+        let ret = self.delete_kevents(Ident::Fd(fd), filter);
+        let close_err = unsafe { close(fd) };
+        if close_err != 0 {
+            Err(Error::from_raw_os_error(close_err))
+        } else {
+            ret
+        }
     }
 
     /// Removes a `File` from a `Watcher`
