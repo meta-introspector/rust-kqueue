@@ -1,5 +1,10 @@
 ---
+stages:
+ - install
+ - cache
+
 install:tooling:
+  stage: install
   tags:
     - openbsd
   script:
@@ -20,6 +25,7 @@ install:tooling:
     - rm -rf /tmp/cargo-install*
 
 cache:clear:
+  stage: cache
   tags:
     - openbsd
   script:
