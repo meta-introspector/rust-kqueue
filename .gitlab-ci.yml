@@ -24,3 +24,4 @@ cache:clear:
     - openbsd
   script:
     - rm -rf /home/gitlab/cache/rust-kqueue/rust-kqueue
+    - rm -rf /home/gitlab/.cargo/registry
