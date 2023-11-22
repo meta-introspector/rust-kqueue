@@ -43,7 +43,7 @@ workflow:
     # Coverage testing would go here. However, OpenBSD rust is not built
     # with the required tooling for profiling builds.
     - cargo test --workspace --verbose
-        -- -Z unstable-options --format json --report-time
+        -- --format json
         | gitlab-report -p test
         > report.xml
         || true
@@ -93,7 +93,7 @@ test:reports:macos:
     - rustc --version && cargo --version  # Print version info for debugging
     - cargo fmt -- --check
     - cargo clippy --all-targets --all-features -- -D warnings
-    - cargo test --workspace --verbose -- -Z unstable-options --report-time
+    - cargo test --workspace --verbose
   variables:
     RUST_BACKTRACE: full
     CARGO_REGISTRIES_CRATES_IO_PROTOCOL: sparse
