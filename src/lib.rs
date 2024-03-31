@@ -1,7 +1,5 @@
 use kqueue_sys::{kevent, kqueue};
 use libc::{close, pid_t, uintptr_t};
-use std::convert::{AsRef, Into, TryFrom, TryInto};
-use std::default::Default;
 use std::fs::File;
 use std::io::{self, Error, Result};
 use std::os::unix::io::{AsRawFd, IntoRawFd, RawFd};
