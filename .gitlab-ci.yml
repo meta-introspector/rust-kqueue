@@ -35,6 +35,8 @@ workflow:
   stage: test
   script:
     - rustc --version && cargo --version  # Print version info for debugging
+    # Newer versions of clap break on OpenBSD 7.4
+    - cargo update -p clap@4.5.4 --precise 4.3.0
     - cargo clippy --message-format=json --all-targets --all-features
         -- -D warnings
         | gitlab-report -p clippy
@@ -92,6 +94,8 @@ test:reports:macos:
   script:
     - rustc --version && cargo --version  # Print version info for debugging
     - cargo fmt -- --check
+    # Newer versions of clap break on OpenBSD 7.4
+    - cargo update -p clap@4.5.4 --precise 4.3.0
     - cargo clippy --all-targets --all-features -- -D warnings
     - cargo test --workspace --verbose -- -Z unstable-options --report-time
   variables:
@@ -145,8 +149,12 @@ perf:criterion:
   script:
     - rustc --version && cargo --version  # Print version info for debugging
     - git checkout "origin/${CI_DEFAULT_BRANCH}"
+    # Newer versions of clap break on OpenBSD 7.4
+    - cargo update -p clap@4.5.4 --precise 4.3.0
     - cargo bench
     - git checkout "origin/${CI_MERGE_REQUEST_SOURCE_BRANCH_NAME}"
+    # Newer versions of clap break on OpenBSD 7.4
+    - cargo update -p clap@4.5.4 --precise 4.3.0
     - cargo bench
   variables:
     RUST_BACKTRACE: full
