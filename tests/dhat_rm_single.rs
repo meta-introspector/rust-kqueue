@@ -28,8 +28,8 @@ fn test_rm_single() {
     drop(w);
 
     let stats = dhat::HeapStats::get();
-    dhat::assert_eq!(stats.total_blocks, 5);
-    dhat::assert_eq!(stats.total_bytes, 613);
+    dhat::assert_eq!(stats.total_blocks, 4);
+    dhat::assert_eq!(stats.total_bytes, 458);
 
     dhat::assert_eq!(stats.curr_blocks, 0);
     dhat::assert_eq!(stats.curr_bytes, 0);

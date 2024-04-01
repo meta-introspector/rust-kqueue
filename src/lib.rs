@@ -33,7 +33,12 @@ pub enum Ident {
 pub struct Watched {
     filter: EventFilter,
     flags: FilterFlag,
-    ident: Ident,
+
+    // Store the underlying int that points to the object
+    // being watched. We need this to do fast deletions, and
+    // reduce the memory footprint from storing the whole
+    // ident object.
+    underlying: usize,
 }
 
 /// Watches one or more resources
@@ -224,8 +229,6 @@ impl PartialEq<Ident> for Ident {
 impl Hash for Ident {
     fn hash<H: Hasher>(&self, state: &mut H) {
         match *self {
-            Ident::Filename(_, ref name) => name.hash(state),
-
             // Add a suffix for each type to avoid conflicts between the same
             // types. For example, it's not inconceivable that we could have
             // conflicts between disparate types (watch fd 15 but also watch for
@@ -246,6 +249,10 @@ impl Hash for Ident {
                 timer.hash(state);
                 state.write_u8(0x4)
             }
+            Ident::Filename(_, ref name) => {
+                name.hash(state);
+                state.write_u8(0x5)
+            }
         }
     }
 }
@@ -259,6 +266,14 @@ impl Ident {
             Ident::Signal(sig) => sig as usize,
             Ident::Timer(timer) => timer as usize,
         }
+    }
+}
+
+fn fill_fd_for_filename(ident: Ident, fd: i32) -> Ident {
+    if let Ident::Filename(_, filename) = ident {
+        Ident::Filename(fd, filename)
+    } else {
+        ident
     }
 }
 
@@ -296,13 +311,14 @@ impl Watcher {
         filter: EventFilter,
         flags: FilterFlag,
     ) -> Result<()> {
+        let ident = Ident::Pid(pid);
         let watch = Watched {
             filter,
             flags,
-            ident: Ident::Pid(pid),
+            underlying: ident.as_usize(),
         };
 
-        self.watched.insert(watch.ident.clone(), watch);
+        self.watched.insert(ident, watch);
 
         Ok(())
     }
@@ -323,16 +339,17 @@ impl Watcher {
         flags: FilterFlag,
     ) -> Result<()> {
         let file = File::open(filename.as_ref())?;
+        let ident = Ident::Filename(
+            file.into_raw_fd(),
+            filename.as_ref().to_string_lossy().into_owned(),
+        );
         let watch = Watched {
             filter,
             flags,
-            ident: Ident::Filename(
-                file.into_raw_fd(),
-                filename.as_ref().to_string_lossy().into_owned(),
-            ),
+            underlying: ident.as_usize(),
         };
 
-        self.watched.insert(watch.ident.clone(), watch);
+        self.watched.insert(ident, watch);
 
         Ok(())
     }
@@ -342,13 +359,14 @@ impl Watcher {
     ///
     /// TODO: Adding new files requires calling `Watcher.watch` again
     pub fn add_fd(&mut self, fd: RawFd, filter: EventFilter, flags: FilterFlag) -> Result<()> {
+        let ident = Ident::Fd(fd);
         let watch = Watched {
             filter,
             flags,
-            ident: Ident::Fd(fd),
+            underlying: ident.as_usize(),
         };
 
-        self.watched.insert(watch.ident.clone(), watch);
+        self.watched.insert(ident, watch);
 
         Ok(())
     }
@@ -403,11 +421,15 @@ impl Watcher {
         filename: P,
         filter: EventFilter,
     ) -> Result<()> {
+        // Get the real fd that we're actually tracking
         let s = filename.as_ref().to_str().unwrap().to_owned();
         let ident = Ident::Filename(0, s);
         let val = self.watched.get(&ident).unwrap();
-        let ret = self.delete_kevents(&val.ident, filter);
-        let close_err = unsafe { close(val.ident.as_usize().try_into().unwrap()) };
+
+        // Now that we have the real fd, let's fill it in
+        let ident = fill_fd_for_filename(ident, val.underlying as i32);
+        let ret = self.delete_kevents(&ident, filter);
+        let close_err = unsafe { close(ident.as_usize().try_into().unwrap()) };
         if close_err != 0 {
             Err(Error::from_raw_os_error(close_err))
         } else {
@@ -529,18 +551,18 @@ impl Drop for Watcher {
 }
 
 fn find_file_ident(watcher: &Watcher, fd: RawFd) -> Option<Ident> {
-    for watched in watcher.watched.values() {
-        match watched.ident.clone() {
+    for ident in watcher.watched.keys() {
+        match &ident {
             Ident::Fd(ident_fd) => {
-                if fd == ident_fd {
+                if fd == *ident_fd {
                     return Some(Ident::Fd(fd));
                 } else {
                     continue;
                 }
             }
             Ident::Filename(ident_fd, ident_str) => {
-                if fd == ident_fd {
-                    return Some(Ident::Filename(ident_fd, ident_str));
+                if fd == *ident_fd {
+                    return Some(Ident::Filename(*ident_fd, ident_str.to_string()));
                 } else {
                     continue;
                 }

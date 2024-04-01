@@ -28,8 +28,8 @@ fn test_add_hundred() {
     drop(w);
 
     let stats = dhat::HeapStats::get();
-    dhat::assert_eq!(stats.total_blocks, 206);
-    dhat::assert_eq!(stats.total_bytes, 30292);
+    dhat::assert_eq!(stats.total_blocks, 106);
+    dhat::assert_eq!(stats.total_bytes, 18344);
 
     dhat::assert_eq!(stats.curr_blocks, 0);
     dhat::assert_eq!(stats.curr_bytes, 0);
