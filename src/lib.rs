@@ -269,7 +269,7 @@ impl Ident {
     }
 }
 
-fn fill_fd_for_filename(ident: Ident, fd: i32) -> Ident {
+fn fill_fd_for_filename(ident: Ident, fd: RawFd) -> Ident {
     if let Ident::Filename(_, filename) = ident {
         Ident::Filename(fd, filename)
     } else {
@@ -422,14 +422,22 @@ impl Watcher {
         filter: EventFilter,
     ) -> Result<()> {
         // Get the real fd that we're actually tracking
-        let s = filename.as_ref().to_str().unwrap().to_owned();
-        let ident = Ident::Filename(0, s);
-        let val = self.watched.get(&ident).unwrap();
+        let filename = match filename.as_ref().to_str() {
+            Some(s) => s.to_owned(),
+            None => return Err(Error::from(io::ErrorKind::InvalidInput)),
+        };
+
+        let ident = Ident::Filename(0, filename);
+        let val = match self.watched.get(&ident) {
+            Some(val) => val,
+            None => return Err(Error::from(io::ErrorKind::NotFound)),
+        };
 
         // Now that we have the real fd, let's fill it in
-        let ident = fill_fd_for_filename(ident, val.underlying as i32);
+        let fd = val.underlying.try_into().unwrap();
+        let ident = fill_fd_for_filename(ident, fd);
         let ret = self.delete_kevents(&ident, filter);
-        let close_err = unsafe { close(ident.as_usize().try_into().unwrap()) };
+        let close_err = unsafe { close(fd) };
         if close_err != 0 {
             Err(Error::from_raw_os_error(close_err))
         } else {
