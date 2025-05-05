@@ -617,7 +617,7 @@ impl Event {
                 } else if ev.fflags.contains(FilterFlag::NOTE_CHILD) {
                     Proc::Child(ev.data as libc::pid_t)
                 } else {
-                    panic!("proc filterflag not supported: {:?}", ev.fflags)
+                    panic!("proc filterflag not supported: {0:?}", ev.fflags)
                 };
 
                 EventData::Proc(inner)
@@ -644,7 +644,7 @@ impl Event {
 
                 EventData::Vnode(inner)
             }
-            _ => panic!("eventfilter not supported: {:?}", ev.filter),
+            _ => panic!("eventfilter not supported: {0:?}", ev.filter),
         };
 
         let ident = match ev.filter {
@@ -684,7 +684,7 @@ impl Event {
     }
 }
 
-impl<'a> Iterator for EventIter<'a> {
+impl Iterator for EventIter<'_> {
     type Item = Event;
 
     // rather than call kevent(2) each time, we can likely optimize and

@@ -2,10 +2,10 @@
 .macos_saas_runners:
   tags:
     - saas-macos-medium-m1
-  image: macos-12-xcode-14
+  image: macos-15-xcode-16
   before_script: |
     if [[ "$(uname -s)" == "Darwin" ]]; then
-      brew remove rust
+      asdf plugin remove rust
       brew install rustup-init
       rustup-init -y --default-toolchain nightly
       source ~/.cargo/env
@@ -120,7 +120,7 @@ cross:cargo:
   image: rust:1.68-slim
   stage: build
   tags:
-    - docker
+    - gitlab-org-docker
   parallel:
     matrix:
       - TARGET: x86_64-unknown-netbsd
