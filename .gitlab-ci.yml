@@ -2,7 +2,7 @@
 .macos_saas_runners:
   tags:
     - saas-macos-medium-m1
-  image: macos-12-xcode-14
+  image: macos-15-xcode-16
   before_script: |
     if [[ "$(uname -s)" == "Darwin" ]]; then
       brew remove rust
