@@ -684,7 +684,7 @@ impl Event {
     }
 }
 
-impl<'a> Iterator for EventIter<'a> {
+impl Iterator for EventIter<'_> {
     type Item = Event;
 
     // rather than call kevent(2) each time, we can likely optimize and
