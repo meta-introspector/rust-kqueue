@@ -5,7 +5,7 @@
   image: macos-15-xcode-16
   before_script: |
     if [[ "$(uname -s)" == "Darwin" ]]; then
-      brew remove rust || :
+      asdf plugin remove rust
       brew install rustup-init
       rustup-init -y --default-toolchain nightly
       source ~/.cargo/env
