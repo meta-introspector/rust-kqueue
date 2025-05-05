@@ -11,7 +11,7 @@ fn create_files() -> (TempDir, Vec<PathBuf>) {
     let mut fils = Vec::new();
 
     for i in 0..NUMFILES {
-        let fil = tmp.path().join(format!("temp{}", i));
+        let fil = tmp.path().join(format!("temp{i}"));
         fils.push(fil.clone());
         File::create(fil).unwrap();
     }

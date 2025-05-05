@@ -14,7 +14,7 @@ fn watch_pid(pid: libc::pid_t) -> Result<()> {
 
     println!("Watching for events, press Ctrl+C to stop...");
     for ev in watcher.iter() {
-        println!("{:?}", ev);
+        println!("{ev:?}");
     }
 
     Ok(())
@@ -24,7 +24,7 @@ fn main() {
     if let Some(pid) = env::args().nth(1) {
         if let Ok(npid) = pid.parse::<libc::pid_t>() {
             if let Err(err) = watch_pid(npid) {
-                println!("{:?}", err);
+                println!("{err:?}");
             }
         }
     } else {
