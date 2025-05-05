@@ -120,7 +120,7 @@ cross:cargo:
   image: rust:1.68-slim
   stage: build
   tags:
-    - docker
+    - gitlab-org-docker
   parallel:
     matrix:
       - TARGET: x86_64-unknown-netbsd
