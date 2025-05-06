@@ -139,6 +139,8 @@ cross:cargo:
 perf:criterion:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes:
+        - "src/**.rs"
   stage: perf
   tags:
     - openbsd

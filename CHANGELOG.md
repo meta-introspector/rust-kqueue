@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.1
+
+Fixes:
+
+* Don't try and remove file descriptor 0 when removing unwatched filenames
+
 ## 1.1.0
 
 Adds:
