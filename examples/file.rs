@@ -1,3 +1,5 @@
+#![allow(clippy::print_stdout, reason = "This is an example file")]
+
 use std::env;
 use std::io::Result;
 
