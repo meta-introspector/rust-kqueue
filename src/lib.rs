@@ -1,5 +1,6 @@
 use kqueue_sys::{kevent, kqueue};
 use libc::{close, pid_t, uintptr_t};
+use std::fmt::Debug;
 use std::fs::File;
 use std::io::{self, Error, Result};
 use std::os::unix::io::{AsRawFd, IntoRawFd, RawFd};
@@ -384,7 +385,7 @@ impl Watcher {
     ///
     /// *NB*: This matches the `filename` that this item was initially added under.
     /// If a file has been moved, it will not be removable by the new name.
-    pub fn remove_filename<P: AsRef<Path>>(
+    pub fn remove_filename<P: AsRef<Path> + Debug>(
         &mut self,
         filename: P,
         filter: EventFilter,
@@ -406,6 +407,13 @@ impl Watcher {
                 }
             })
             .collect();
+
+        if fd == 0 {
+            return Err(Error::new(
+                io::ErrorKind::NotFound,
+                format!("{filename:?} was not being watched"),
+            ));
+        }
 
         self.watched = new_watched;
         let ret = self.delete_kevents(Ident::Fd(fd), filter);
@@ -702,7 +710,7 @@ impl Iterator for EventIter<'_> {
 mod tests {
     use super::{EventData, EventFilter, FilterFlag, Ident, Vnode, Watcher};
     use std::fs;
-    use std::io::Write;
+    use std::io::{ErrorKind, Write};
     use std::os::unix::io::{AsRawFd, FromRawFd};
     use std::path::Path;
     use std::thread;
@@ -926,5 +934,17 @@ mod tests {
         }
         let ev = watcher.iter().next().expect("didn't get an event");
         assert!(matches!(ev.data, EventData::Vnode(Vnode::CloseWrite)));
+    }
+
+    #[test]
+    fn test_not_found_remove_watch() {
+        let mut watcher = Watcher::new().unwrap();
+
+        let ret = watcher.remove_filename("foo", EventFilter::EVFILT_VNODE);
+        assert!(ret.is_err());
+
+        let err = ret.unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::NotFound);
+        assert_eq!(err.to_string(), "\"foo\" was not being watched");
     }
 }
