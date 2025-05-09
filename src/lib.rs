@@ -1,7 +1,7 @@
 use kqueue_sys::{kevent, kqueue};
 use libc::{close, pid_t, uintptr_t};
-use std::fmt::Debug;
 use std::collections::HashMap;
+use std::fmt::Debug;
 use std::fs::File;
 use std::hash::{Hash, Hasher};
 use std::io::{self, Error, Result};
@@ -427,10 +427,15 @@ impl Watcher {
             None => return Err(Error::from(io::ErrorKind::InvalidInput)),
         };
 
-        let ident = Ident::Filename(0, filename);
+        let ident = Ident::Filename(0, filename.clone());
         let val = match self.watched.get(&ident) {
             Some(val) => val,
-            None => return Err(Error::from(io::ErrorKind::NotFound)),
+            None => {
+                return Err(Error::new(
+                    io::ErrorKind::NotFound,
+                    format!("\"{}\" was not being watched", filename),
+                ))
+            }
         };
 
         // Now that we have the real fd, let's fill it in
