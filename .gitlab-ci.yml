@@ -32,24 +32,29 @@ workflow:
       when: never
     - if: $CI_COMMIT_BRANCH
 
-.test:reports:
-  allow_failure: true
+.test:cargo:
   stage: test
+  coverage: '/TOTAL\s+(\d+\s+)+(\d+\.\d+\%)/'
   script:
     - rustc --version && cargo --version  # Print version info for debugging
     - cargo clippy --message-format=json --all-targets --all-features
         -- -D warnings
         | gitlab-report -p clippy
         > gl-code-quality-report.json
-        || true
     # Coverage testing would go here. However, OpenBSD rust is not built
     # with the required tooling for profiling builds.
-    - cargo nextest run --workspace --cargo-verbose --tests || true
+    - if [[ "$(uname -s)" = "OpenBSD" ]]; then
+        cargo nextest run --workspace --cargo-verbose --tests;
+      else
+        cargo llvm-cov nextest --workspace --cargo-verbose --tests;
+      fi
+    - if [[ "$(uname -s)" = "Darwin" ]]; then
+        cargo llvm-cov report --cobertura --output-path target/llvm-cov-target/cobertura.xml;
+      fi
     - cargo audit --json
         | jq '.settings.target_arch = null | .settings.target_os = null'
         | gitlab-report -p audit -f gl-dep-scan
         > gl-dep-report.json
-        || true
   variables:
     RUST_BACKTRACE: full
     CARGO_REGISTRIES_CRATES_IO_PROTOCOL: sparse
@@ -61,41 +66,10 @@ workflow:
       junit: target/nextest/default/junit.xml
       codequality: gl-code-quality-report.json
       dependency_scanning: gl-dep-report.json
+      coverage_report:
+        coverage_format: cobertura
+        path: target/llvm-cov-target/cobertura.xml
     expire_in: 1 month
-  cache:
-    key: deps
-    paths:
-      - target/debug/build
-      - target/debug/deps
-      - target/debug/examples
-      - target/debug/incremental
-
-test:reports:openbsd:
-  extends:
-    - .test:reports
-  tags:
-    - openbsd
-
-test:reports:macos:
-  extends:
-    - .macos_saas_runners
-    - .test:reports
-
-# Unfortunately, the easiest way to get good reports is to separate
-# the human-readable test phase from the report-generating test phase.
-# Normally, Gitlab does this via having a separate step for generating
-# reports. Since we do this specially, we have to cobble it together.
-# Thanks to caching, this shouldn't have a huge impact on build times.
-.test:cargo:
-  stage: test
-  script:
-    - rustc --version && cargo --version  # Print version info for debugging
-    - cargo fmt -- --check
-    - cargo clippy --all-targets --all-features -- -D warnings
-    - cargo test --workspace --verbose
-  variables:
-    RUST_BACKTRACE: full
-    CARGO_REGISTRIES_CRATES_IO_PROTOCOL: sparse
   cache:
     key: deps
     paths:
