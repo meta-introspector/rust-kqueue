@@ -48,6 +48,7 @@ workflow:
         > report.xml
         || true
     - cargo audit --json
+        | jq '.settings.target_arch = null | .settings.target_os = null'
         | gitlab-report -p audit -f gl-dep-scan
         > gl-dep-report.json
         || true
