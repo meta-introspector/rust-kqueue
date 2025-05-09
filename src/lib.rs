@@ -442,6 +442,7 @@ impl Watcher {
         let fd = val.underlying.try_into().unwrap();
         let ident = fill_fd_for_filename(ident, fd);
         let ret = self.delete_kevents(&ident, filter);
+        self.watched.remove(&ident);
         let close_err = unsafe { close(fd) };
         if close_err != 0 {
             Err(Error::from_raw_os_error(close_err))
