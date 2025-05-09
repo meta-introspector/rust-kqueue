@@ -433,7 +433,7 @@ impl Watcher {
             None => {
                 return Err(Error::new(
                     io::ErrorKind::NotFound,
-                    format!("\"{}\" was not being watched", filename),
+                    format!("\"{filename}\" was not being watched"),
                 ))
             }
         };
@@ -442,23 +442,23 @@ impl Watcher {
         let fd = val.underlying.try_into().unwrap();
         let ident = fill_fd_for_filename(ident, fd);
         let ret = self.delete_kevents(&ident, filter);
-        self.watched.remove(&ident);
         let close_err = unsafe { close(fd) };
         if close_err != 0 {
             Err(Error::from_raw_os_error(close_err))
         } else {
+            self.watched.remove(&ident);
             ret
         }
     }
 
     /// Removes an fd from a `Watcher`. This closes the fd.
     pub fn remove_fd(&mut self, fd: RawFd, filter: EventFilter) -> Result<()> {
-        self.watched.remove(&Ident::Fd(fd));
         let ret = self.delete_kevents(&Ident::Fd(fd), filter);
         let close_err = unsafe { close(fd) };
         if close_err != 0 {
             Err(Error::from_raw_os_error(close_err))
         } else {
+            self.watched.remove(&Ident::Fd(fd));
             ret
         }
     }
