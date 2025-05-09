@@ -10,7 +10,9 @@
       rustup-init -y --default-toolchain nightly
       source ~/.cargo/env
       export PATH="~/.cargo/bin:${PATH}"
-      cargo install gitlab-report cargo-audit
+      curl -L --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/cargo-bins/cargo-binstall/main/install-from-binstall-release.sh | bash
+      cargo install --locked gitlab-report
+      cargo binstall cargo-audit cargo-nextest cargo-llvm-cov
     fi
   variables:
     HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1
@@ -42,11 +44,7 @@ workflow:
         || true
     # Coverage testing would go here. However, OpenBSD rust is not built
     # with the required tooling for profiling builds.
-    - cargo test --workspace --verbose
-        -- --format json
-        | gitlab-report -p test
-        > report.xml
-        || true
+    - cargo nextest run --workspace --cargo-verbose --tests || true
     - cargo audit --json
         | jq '.settings.target_arch = null | .settings.target_os = null'
         | gitlab-report -p audit -f gl-dep-scan
@@ -60,7 +58,7 @@ workflow:
     paths:
       - dhat-heap.json
     reports:
-      junit: report.xml
+      junit: target/nextest/default/junit.xml
       codequality: gl-code-quality-report.json
       dependency_scanning: gl-dep-report.json
     expire_in: 1 month
