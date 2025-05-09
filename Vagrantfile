@@ -76,6 +76,6 @@ Vagrant.configure("2") do |config|
   config.ssh.shell = "/bin/sh"
   config.vm.provision "shell", inline: <<-SHELL
     sudo pkg upgrade -y
-    sudo pkg install -y rust git
+    sudo pkg install -y rust git curl bash gdb vim
   SHELL
 end

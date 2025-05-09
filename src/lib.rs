@@ -24,6 +24,11 @@ pub enum Ident {
     Pid(pid_t),
     Signal(i32),
     Timer(i32),
+    // In a 2.x version, this should turn into
+    // we should return an `Option(Ident)` and
+    // remove this field.
+    #[doc(hidden)]
+    None,
 }
 
 #[doc(hidden)]
@@ -200,6 +205,7 @@ impl Into<usize> for Ident {
             Ident::Pid(pid) => pid as usize,
             Ident::Signal(sig) => sig as usize,
             Ident::Timer(timer) => timer as usize,
+            Ident::None => 0,
         }
     }
 }
@@ -227,6 +233,7 @@ impl Ident {
             Ident::Pid(pid) => pid as usize,
             Ident::Signal(sig) => sig as usize,
             Ident::Timer(timer) => timer as usize,
+            Ident::None => 0,
         }
     }
 }
@@ -468,6 +475,7 @@ impl Watcher {
                     Ident::Pid(pid) => pid as uintptr_t,
                     Ident::Signal(sig) => sig as uintptr_t,
                     Ident::Timer(ident) => ident as uintptr_t,
+                    Ident::None => panic!("Ident::None shouldn't make it here"),
                 };
 
                 kevent::new(
@@ -677,6 +685,7 @@ impl Event {
             EventFilter::EVFILT_SIGNAL => Ident::Signal(ev.ident as i32),
             EventFilter::EVFILT_TIMER => Ident::Timer(ev.ident as i32),
             EventFilter::EVFILT_PROC => Ident::Pid(ev.ident as pid_t),
+            EventFilter::EVFILT_SYSCOUNT => Ident::None,
             _ => panic!("not supported"),
         };
 
@@ -718,6 +727,19 @@ mod tests {
 
     #[cfg(target_os = "freebsd")]
     use std::process;
+
+    #[cfg(not(target_os = "macos"))]
+    use nix::sys::signal;
+    #[cfg(not(target_os = "macos"))]
+    use nix::sys::wait::{waitpid, WaitStatus};
+    #[cfg(not(target_os = "macos"))]
+    use nix::unistd::{fork, ForkResult, Pid};
+    #[cfg(not(target_os = "macos"))]
+    use std::sync::atomic::{AtomicBool, Ordering};
+    #[cfg(not(target_os = "macos"))]
+    use std::sync::Arc;
+    #[cfg(not(target_os = "macos"))]
+    use std::time::Duration;
 
     #[test]
     fn test_new_watcher() {
@@ -950,5 +972,54 @@ mod tests {
         let err = ret.unwrap_err();
         assert_eq!(err.kind(), ErrorKind::NotFound);
         assert_eq!(err.to_string(), "\"foo\" was not being watched");
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    fn child() -> Result<(), Box<dyn std::error::Error>> {
+        let timeout = Duration::from_millis(500);
+        let mut watcher = Watcher::new()?;
+        watcher.add_filename("src", EventFilter::EVFILT_VNODE, FilterFlag::NOTE_WRITE)?;
+        watcher.watch()?;
+        let sigterm = Arc::new(AtomicBool::new(false));
+        signal_hook::flag::register(signal_hook::consts::SIGTERM, Arc::clone(&sigterm))?;
+
+        loop {
+            if sigterm.load(Ordering::Relaxed) {
+                break;
+            }
+            watcher.poll(Some(timeout));
+        }
+
+        Ok(())
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    fn parent(pid: Pid) -> Result<(), Box<dyn std::error::Error>> {
+        thread::sleep(time::Duration::from_millis(500));
+        if let Err(e) = signal::kill(pid, signal::SIGTERM) {
+            return Err(Box::new(std::io::Error::from_raw_os_error(e as i32)));
+        }
+
+        match waitpid(pid, None) {
+            Ok(ws) => {
+                assert_eq!(ws, WaitStatus::Exited(pid, 0));
+                Ok(())
+            }
+            Err(e) => Err(Box::new(e)),
+        }
+    }
+
+    // This test is disabled on macos, since there's a bad
+    // interaction between exiting a child process and nextest.
+    #[test]
+    #[cfg(not(target_os = "macos"))]
+    fn test_eintr() {
+        let res = match unsafe { fork() } {
+            Ok(ForkResult::Parent { child }) => parent(child),
+            Ok(ForkResult::Child) => child(),
+            Err(e) => panic!("{}", e),
+        };
+
+        assert!(res.is_ok());
     }
 }
