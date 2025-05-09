@@ -899,7 +899,9 @@ mod tests {
             process::Command::new("cat")
                 .arg(file.path())
                 .spawn()
-                .expect("should spawn a file");
+                .expect("should spawn a file")
+                .wait()
+                .expect("should exit successfully");
             thread::sleep(time::Duration::from_secs(1));
         }
         let ev = watcher.iter().next().expect("did not receive event");
@@ -929,7 +931,9 @@ mod tests {
             process::Command::new("cat")
                 .arg(file.path())
                 .spawn()
-                .expect("should spawn a file");
+                .expect("should spawn a file")
+                .wait()
+                .expect("should exit successfully");
             thread::sleep(time::Duration::from_secs(1));
         }
         let ev = watcher.iter().next().expect("didn't get an event");
