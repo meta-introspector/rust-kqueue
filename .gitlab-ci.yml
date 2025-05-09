@@ -9,7 +9,7 @@ install:tooling:
     - openbsd
   script:
     - rustc --version && cargo --version  # Print version info for debugging
-    - cargo install --locked --force gitlab-report cargo-audit
+    - cargo install --locked --force gitlab-report cargo-audit cargo-nextest
   variables:
     RUST_BACKTRACE: 1
     CARGO_REGISTRIES_CRATES_IO_PROTOCOL: sparse
