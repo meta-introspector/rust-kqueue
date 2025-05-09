@@ -11,8 +11,7 @@
       source ~/.cargo/env
       export PATH="~/.cargo/bin:${PATH}"
       curl -L --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/cargo-bins/cargo-binstall/main/install-from-binstall-release.sh | bash
-      cargo install --locked gitlab-report
-      cargo binstall cargo-audit cargo-nextest cargo-llvm-cov
+      cargo binstall cargo-audit cargo-nextest cargo-llvm-cov gitlab-report
     fi
   variables:
     HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: 1
@@ -90,7 +89,7 @@ test:cargo:macos:
     - .test:cargo
 
 cross:cargo:
-  image: rust:1.68-slim
+  image: rust:1.86
   stage: build
   tags:
     - gitlab-org-docker
@@ -104,10 +103,21 @@ cross:cargo:
       - TARGET: aarch64-apple-ios
       - TARGET: x86_64-apple-ios
   before_script:
+    - rustup component add clippy rustfmt
     - rustup target add $TARGET
+    - curl -L --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/cargo-bins/cargo-binstall/main/install-from-binstall-release.sh | bash
+    - cargo binstall gitlab-report
   script:
     - rustc --version && cargo --version  # Print version info for debugging
+    - cargo fmt --check
     - cargo build --target $TARGET
+    - cargo clippy --target $TARGET --message-format=json --all-targets --all-features
+        -- -D warnings
+        | gitlab-report -p clippy
+        > gl-code-quality-report.json
+  artifacts:
+    reports:
+      codequality: gl-code-quality-report.json
 
 perf:criterion:
   rules:
