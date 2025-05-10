@@ -8,10 +8,11 @@
 *** TODO Watcher is a trait, ~UncheckedWatcher~ and ~UncheckedWatcher~ impl it
 *** TODO Redo API kinda like notify's
 *** TODO use ~OwnedFd~ instead of ~RawFd~
+*** TODO Use our own error type
+*** TODO Why does remove_* call ~kevent~ and not add_*?
 
 ** Non-breaking
 
-*** TODO Why does remove_* call ~kevent~ and not add_*? (may be breaking)
 *** TODO Try and abstract away ~NOTE_TRACK~ and ~NOTE_CHILD~ if possible and non-breaking
 *** TODO ~get_event~ should probably check ~started~ status
 *** TODO Make sure that filters and flags are sensible
@@ -21,3 +22,4 @@
 *** TODO iterator with a timeout?
 *** TODO ~UncheckedWatcher~
 *** TODO async api
+*** TODO bulk api

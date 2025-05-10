@@ -1,7 +1,9 @@
 use kqueue_sys::{kevent, kqueue};
 use libc::{close, pid_t, uintptr_t};
+use std::collections::HashMap;
 use std::fmt::Debug;
 use std::fs::File;
+use std::hash::{Hash, Hasher};
 use std::io::{self, Error, Result};
 use std::os::unix::io::{AsRawFd, IntoRawFd, RawFd};
 use std::path::Path;
@@ -17,7 +19,7 @@ mod time;
 use crate::time::duration_to_timespec;
 
 /// The watched object that fired the event
-#[derive(Debug, Eq, Clone)]
+#[derive(Clone, Debug, Eq)]
 pub enum Ident {
     Filename(RawFd, String),
     Fd(RawFd),
@@ -31,7 +33,12 @@ pub enum Ident {
 pub struct Watched {
     filter: EventFilter,
     flags: FilterFlag,
-    ident: Ident,
+
+    // Store the underlying int that points to the object
+    // being watched. We need this to do fast deletions, and
+    // reduce the memory footprint from storing the whole
+    // ident object.
+    underlying: usize,
 }
 
 /// Watches one or more resources
@@ -50,7 +57,7 @@ pub struct Watched {
 /// `OwnedFd`s
 #[derive(Debug)]
 pub struct Watcher {
-    watched: Vec<Watched>,
+    watched: HashMap<Ident, Watched>,
     queue: RawFd,
     started: bool,
     opts: KqueueOpts,
@@ -219,6 +226,37 @@ impl PartialEq<Ident> for Ident {
     }
 }
 
+impl Hash for Ident {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        match *self {
+            // Add a suffix for each type to avoid conflicts between the same
+            // types. For example, it's not inconceivable that we could have
+            // conflicts between disparate types (watch fd 15 but also watch for
+            // SIGTERM).
+            Ident::Fd(fd) => {
+                fd.hash(state);
+                state.write_u8(0x1)
+            }
+            Ident::Pid(pid) => {
+                pid.hash(state);
+                state.write_u8(0x2)
+            }
+            Ident::Signal(sig) => {
+                sig.hash(state);
+                state.write_u8(0x3)
+            }
+            Ident::Timer(timer) => {
+                timer.hash(state);
+                state.write_u8(0x4)
+            }
+            Ident::Filename(_, ref name) => {
+                name.hash(state);
+                state.write_u8(0x5)
+            }
+        }
+    }
+}
+
 impl Ident {
     fn as_usize(&self) -> usize {
         match *self {
@@ -228,6 +266,14 @@ impl Ident {
             Ident::Signal(sig) => sig as usize,
             Ident::Timer(timer) => timer as usize,
         }
+    }
+}
+
+fn fill_fd_for_filename(ident: Ident, fd: RawFd) -> Ident {
+    if let Ident::Filename(_, filename) = ident {
+        Ident::Filename(fd, filename)
+    } else {
+        ident
     }
 }
 
@@ -243,7 +289,7 @@ impl Watcher {
             Err(Error::last_os_error())
         } else {
             Ok(Watcher {
-                watched: Vec::new(),
+                watched: HashMap::new(),
                 queue,
                 started: false,
                 opts: Default::default(),
@@ -265,15 +311,14 @@ impl Watcher {
         filter: EventFilter,
         flags: FilterFlag,
     ) -> Result<()> {
+        let ident = Ident::Pid(pid);
         let watch = Watched {
             filter,
             flags,
-            ident: Ident::Pid(pid),
+            underlying: ident.as_usize(),
         };
 
-        if !self.watched.contains(&watch) {
-            self.watched.push(watch);
-        }
+        self.watched.insert(ident, watch);
 
         Ok(())
     }
@@ -294,18 +339,17 @@ impl Watcher {
         flags: FilterFlag,
     ) -> Result<()> {
         let file = File::open(filename.as_ref())?;
+        let ident = Ident::Filename(
+            file.into_raw_fd(),
+            filename.as_ref().to_string_lossy().into_owned(),
+        );
         let watch = Watched {
             filter,
             flags,
-            ident: Ident::Filename(
-                file.into_raw_fd(),
-                filename.as_ref().to_string_lossy().into_owned(),
-            ),
+            underlying: ident.as_usize(),
         };
 
-        if !self.watched.contains(&watch) {
-            self.watched.push(watch);
-        }
+        self.watched.insert(ident, watch);
 
         Ok(())
     }
@@ -315,15 +359,14 @@ impl Watcher {
     ///
     /// TODO: Adding new files requires calling `Watcher.watch` again
     pub fn add_fd(&mut self, fd: RawFd, filter: EventFilter, flags: FilterFlag) -> Result<()> {
+        let ident = Ident::Fd(fd);
         let watch = Watched {
             filter,
             flags,
-            ident: Ident::Fd(fd),
+            underlying: ident.as_usize(),
         };
 
-        if !self.watched.contains(&watch) {
-            self.watched.push(watch);
-        }
+        self.watched.insert(ident, watch);
 
         Ok(())
     }
@@ -336,7 +379,7 @@ impl Watcher {
         self.add_fd(file.as_raw_fd(), filter, flags)
     }
 
-    fn delete_kevents(&self, ident: Ident, filter: EventFilter) -> Result<()> {
+    fn delete_kevents(&self, ident: &Ident, filter: EventFilter) -> Result<()> {
         let kev = &[kevent::new(
             ident.as_usize(),
             filter,
@@ -365,20 +408,8 @@ impl Watcher {
 
     /// Removes a pid from a `Watcher`
     pub fn remove_pid(&mut self, pid: libc::pid_t, filter: EventFilter) -> Result<()> {
-        let new_watched = self
-            .watched
-            .drain(..)
-            .filter(|x| {
-                if let Ident::Pid(iterpid) = x.ident {
-                    iterpid != pid
-                } else {
-                    true
-                }
-            })
-            .collect();
-
-        self.watched = new_watched;
-        self.delete_kevents(Ident::Pid(pid), filter)
+        self.watched.remove(&Ident::Pid(pid));
+        self.delete_kevents(&Ident::Pid(pid), filter)
     }
 
     /// Removes a filename from a `Watcher`.
@@ -390,61 +421,44 @@ impl Watcher {
         filename: P,
         filter: EventFilter,
     ) -> Result<()> {
-        let mut fd: RawFd = 0;
-        let new_watched = self
-            .watched
-            .drain(..)
-            .filter(|x| {
-                if let Ident::Filename(iterfd, ref iterfile) = x.ident {
-                    if iterfile == filename.as_ref().to_str().unwrap() {
-                        fd = iterfd;
-                        false
-                    } else {
-                        true
-                    }
-                } else {
-                    true
-                }
-            })
-            .collect();
+        // Get the real fd that we're actually tracking
+        let filename = match filename.as_ref().to_str() {
+            Some(s) => s.to_owned(),
+            None => return Err(Error::from(io::ErrorKind::InvalidInput)),
+        };
 
-        if fd == 0 {
-            return Err(Error::new(
-                io::ErrorKind::NotFound,
-                format!("{filename:?} was not being watched"),
-            ));
-        }
+        let ident = Ident::Filename(0, filename.clone());
+        let val = match self.watched.get(&ident) {
+            Some(val) => val,
+            None => {
+                return Err(Error::new(
+                    io::ErrorKind::NotFound,
+                    format!("\"{filename}\" was not being watched"),
+                ))
+            }
+        };
 
-        self.watched = new_watched;
-        let ret = self.delete_kevents(Ident::Fd(fd), filter);
+        // Now that we have the real fd, let's fill it in
+        let fd = val.underlying.try_into().unwrap();
+        let ident = fill_fd_for_filename(ident, fd);
+        let ret = self.delete_kevents(&ident, filter);
         let close_err = unsafe { close(fd) };
         if close_err != 0 {
             Err(Error::from_raw_os_error(close_err))
         } else {
+            self.watched.remove(&ident);
             ret
         }
     }
 
     /// Removes an fd from a `Watcher`. This closes the fd.
     pub fn remove_fd(&mut self, fd: RawFd, filter: EventFilter) -> Result<()> {
-        let new_watched = self
-            .watched
-            .drain(..)
-            .filter(|x| {
-                if let Ident::Fd(iterfd) = x.ident {
-                    iterfd != fd
-                } else {
-                    true
-                }
-            })
-            .collect();
-
-        self.watched = new_watched;
-        let ret = self.delete_kevents(Ident::Fd(fd), filter);
+        let ret = self.delete_kevents(&Ident::Fd(fd), filter);
         let close_err = unsafe { close(fd) };
         if close_err != 0 {
             Err(Error::from_raw_os_error(close_err))
         } else {
+            self.watched.remove(&Ident::Fd(fd));
             ret
         }
     }
@@ -461,8 +475,8 @@ impl Watcher {
         let kevs: Vec<kevent> = self
             .watched
             .iter()
-            .map(|watched| {
-                let raw_ident = match watched.ident {
+            .map(|(ident, watched)| {
+                let raw_ident = match *ident {
                     Ident::Fd(fd) => fd as uintptr_t,
                     Ident::Filename(fd, _) => fd as uintptr_t,
                     Ident::Pid(pid) => pid as uintptr_t,
@@ -540,8 +554,8 @@ impl AsRawFd for Watcher {
 impl Drop for Watcher {
     fn drop(&mut self) {
         unsafe { libc::close(self.queue) };
-        for watched in &self.watched {
-            match watched.ident {
+        for ident in self.watched.keys() {
+            match *ident {
                 Ident::Fd(fd) => unsafe { libc::close(fd) },
                 Ident::Filename(fd, _) => unsafe { libc::close(fd) },
                 _ => continue,
@@ -551,18 +565,18 @@ impl Drop for Watcher {
 }
 
 fn find_file_ident(watcher: &Watcher, fd: RawFd) -> Option<Ident> {
-    for watched in &watcher.watched {
-        match watched.ident.clone() {
+    for ident in watcher.watched.keys() {
+        match &ident {
             Ident::Fd(ident_fd) => {
-                if fd == ident_fd {
+                if fd == *ident_fd {
                     return Some(Ident::Fd(fd));
                 } else {
                     continue;
                 }
             }
             Ident::Filename(ident_fd, ident_str) => {
-                if fd == ident_fd {
-                    return Some(Ident::Filename(ident_fd, ident_str));
+                if fd == *ident_fd {
+                    return Some(Ident::Filename(*ident_fd, ident_str.to_string()));
                 } else {
                     continue;
                 }
